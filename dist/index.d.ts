@@ -1,4 +1,4 @@
-export declare const VERSION = "0.8.0";
+export declare const VERSION = "0.9.0";
 export type PromoField = {
     /** The key in the values `spin` and `submit` receive. */
     name: string;
@@ -57,6 +57,8 @@ declare const LABELS: {
     claiming: string;
     retry: string;
     pick: string;
+    pairs: string;
+    card: string;
     scratch: string;
     revealAll: string;
     add: string;
@@ -222,6 +224,20 @@ export type GoalHandle = {
     /** The cart changed: the bar and the words follow. */
     update: (total: number) => void;
     remove: () => void;
+};
+export type MemoryOptions = PromoOptions & {
+    /**
+     * Asks the site for the prize, as the cards show: `reveal` the prize
+     * first, then the other campaigns on the cards — the prize is the pair
+     * found. With a form, a win comes as `{ win: true }` without its code.
+     */
+    open: () => PromoResult | Promise<PromoResult>;
+    /** With a form: a win's code, once the form is sent. */
+    claim?: (values: PromoValues, prize: PromoResult) => PromoResult | Promise<PromoResult>;
+    /** "modal": in the middle · "sheet": from the bottom. On a narrow screen a sheet. */
+    layout?: "modal" | "sheet";
+    /** How many pairs of cards, 2–6. Default 3. */
+    pairs?: number;
 };
 export type GiftOptions = PromoOptions & {
     /**
@@ -444,6 +460,11 @@ export declare function openScratch(options: ScratchOptions): PromoHandle;
  * on its prize; a win asks for the form's details, then gives the code.
  */
 export declare function openGifts(options: GiftOptions): PromoHandle;
+/**
+ * Opens memory cards; a window already open closes first. Turned two at a
+ * time, a pair wins; a win asks for the form's details, then gives the code.
+ */
+export declare function openMemory(options: MemoryOptions): PromoHandle;
 /** Opens an announcement; a window already open closes first. */
 export declare function openNotice(options: NoticeOptions): PromoHandle;
 /** Opens a coupon with products; a window already open closes first. */

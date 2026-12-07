@@ -1,8 +1,8 @@
 /*
  * promo — campaign formats for a store, and a table of when to show each.
  *
- * Twelve formats: the wheel, the sign-up code, the scratch card, gift
- * boxes, the side tab, the corner card, the cart goal bar, the coupon with
+ * Thirteen formats: the wheel, the sign-up code, the scratch card, gift
+ * boxes, memory cards, the side tab, the corner card, the cart goal bar, the coupon with
  * products, the countdown, the announcement, the top bar and the app + QR.
  * Three helpers: when — about to leave, idle, scrolled, a while on the
  * page, the back button, who the visitor is — the tab's title while the
@@ -32,7 +32,7 @@
  * `pg-promo`): opened again, it shows the code it gave, not a second try.
  */
 
-export const VERSION = "0.8.0";
+export const VERSION = "0.9.0";
 
 export type PromoField = {
     /** The key in the values `spin` and `submit` receive. */
@@ -97,6 +97,8 @@ const LABELS = {
     claiming: "One moment…",
     retry: "Try again",
     pick: "Pick a box",
+    pairs: "Turn two cards — find a pair",
+    card: "Card {n}",
     scratch: "Scratch here",
     revealAll: "Reveal it all",
     add: "Add to cart",
@@ -269,6 +271,21 @@ export type GoalHandle = {
     /** The cart changed: the bar and the words follow. */
     update: (total: number) => void;
     remove: () => void;
+};
+
+export type MemoryOptions = PromoOptions & {
+    /**
+     * Asks the site for the prize, as the cards show: `reveal` the prize
+     * first, then the other campaigns on the cards — the prize is the pair
+     * found. With a form, a win comes as `{ win: true }` without its code.
+     */
+    open: () => PromoResult | Promise<PromoResult>;
+    /** With a form: a win's code, once the form is sent. */
+    claim?: (values: PromoValues, prize: PromoResult) => PromoResult | Promise<PromoResult>;
+    /** "modal": in the middle · "sheet": from the bottom. On a narrow screen a sheet. */
+    layout?: "modal" | "sheet";
+    /** How many pairs of cards, 2–6. Default 3. */
+    pairs?: number;
 };
 
 export type GiftOptions = PromoOptions & {
@@ -1448,6 +1465,153 @@ export function openGifts(options: GiftOptions): PromoHandle {
     return handle;
 }
 
+// --- Memory cards: turn two, find a pair — the pair is the prize. The site
+// picks it; the cards take their faces as they turn, so the first pair is
+// always the prize and the first turn never one. The other campaigns show
+// once each, the prize as often as it must: a pair of anything else never
+// comes up. Cards not turned stay face down at the end. ---
+
+function memoryBoard(n: number, L: Labels) {
+    const board = el("div", "pg-promo-memory-board");
+    board.style.setProperty("--pg-promo-memory-cols", String(n <= 4 ? n : Math.ceil((n * 2) / 3)));
+    const cards = Array.from({ length: n * 2 }, (_, i) => {
+        const card = el("button", "pg-promo-memory-card");
+        card.type = "button";
+        card.setAttribute("aria-label", L.card.replace("{n}", String(i + 1)));
+        const inner = el("span", "pg-promo-memory-inner");
+        const back = el("span", "pg-promo-memory-back", "?");
+        back.setAttribute("aria-hidden", "true");
+        const face = el("span", "pg-promo-memory-face");
+        inner.append(back, face);
+        card.append(inner);
+        board.append(card);
+        return { card, face };
+    });
+    function turn(i: number, text: string | null) {
+        const { card, face } = cards[i];
+        if (text != null) face.textContent = text;
+        card.toggleAttribute("data-pg-promo-turned", text != null);
+        card.setAttribute("aria-label", text ?? L.card.replace("{n}", String(i + 1)));
+    }
+    // As it was left: the pair face up, the rest face down.
+    function paint(faces: string[]) {
+        faces.forEach((text, i) => {
+            if (!text || !cards[i]) return;
+            turn(i, text);
+            cards[i].card.setAttribute("data-pg-promo-pair", "");
+        });
+        cards.forEach(({ card }) => (card.disabled = true));
+    }
+    return { board, cards, turn, paint };
+}
+
+/**
+ * Opens memory cards; a window already open closes first. Turned two at a
+ * time, a pair wins; a win asks for the form's details, then gives the code.
+ */
+export function openMemory(options: MemoryOptions): PromoHandle {
+    const L = { ...LABELS, ...options.labels };
+    const layout = options.layout ?? "modal";
+    const n = Math.min(6, Math.max(2, Math.round(options.pairs ?? 3)));
+    const w = promoWindow("memory", layout, options, L, L.claim, L.claiming);
+    w.panel.append(w.body);
+    w.shape();
+    const g = game(w, options, L);
+
+    // Played before: the pair face up, as it was left.
+    if (g.kept) {
+        const { board, paint } = memoryBoard(n, L);
+        const kept = g.kept.reveal;
+        paint(Array.isArray(kept) ? kept : []);
+        g.resume(board);
+        return w.open();
+    }
+
+    const { board, cards, turn } = memoryBoard(n, L);
+    const hint = el("p", "pg-promo-gifts-hint", L.pairs);
+    const stage = el("div", "pg-promo-memory-stage");
+    stage.append(board, hint);
+
+    // The faces, given as the cards turn: 0 the prize, then the others.
+    let labels: string[] = [];
+    const faces: number[] = cards.map(() => -1);
+    const used = new Map<number, number>();
+    let round = 1;
+    let first = -1;
+    let busy = false;
+    let pair: number[] = [];
+
+    function faceFor(): number {
+        const shown = (k: number) => used.get(k) ?? 0;
+        const fresh = labels.map((_, k) => k).filter((k) => k > 0 && !shown(k));
+        const firstFace = first > -1 ? faces[first] : -1;
+        // The second card of a turn, after the prize: the pair — not on the first turn.
+        if (firstFace === 0 && round > 1) return 0;
+        // The first card of a later turn, the prize not shown yet: the prize.
+        if (firstFace < 0 && round > 1 && !shown(0)) return 0;
+        if (fresh.length) return fresh[Math.floor(Math.random() * fresh.length)];
+        // Nothing else left to show once: the prize again — never a second
+        // of the others, so no other pair can be made. (On the first turn
+        // the first card is never the prize: there is always another.)
+        return 0;
+    }
+
+    const play = g.play(
+        stage,
+        board,
+        options.open,
+        (r) => {
+            const r0 = r.reveal ?? r.title;
+            // One campaign a pair: the prize and n - 1 others.
+            labels = (Array.isArray(r0) ? r0 : [r0]).map(String).slice(0, n);
+            if (labels.length < 2) labels.push("");
+            w.dialog.setAttribute("data-pg-promo-state", "playing");
+        },
+        (r) => {
+            // Kept: the pair where it was, the others not known.
+            r.reveal = faces.map((f, i) => (pair.includes(i) ? labels[f] : ""));
+            pair.forEach((i) => cards[i].card.setAttribute("data-pg-promo-pair", ""));
+            cards.forEach(({ card }) => (card.disabled = true));
+            hint.remove();
+        },
+    );
+
+    cards.forEach(({ card }, i) =>
+        card.addEventListener("click", () => {
+            if (busy || i === first || card.hasAttribute("data-pg-promo-turned")) return;
+            if (w.dialog.getAttribute("data-pg-promo-state") !== "playing") return;
+            if (faces[i] < 0) {
+                faces[i] = faceFor();
+                used.set(faces[i], (used.get(faces[i]) ?? 0) + 1);
+            }
+            turn(i, labels[faces[i]]);
+            if (first < 0) {
+                first = i;
+                return;
+            }
+            const a = first;
+            first = -1;
+            if (faces[a] === faces[i]) {
+                pair = [a, i];
+                busy = true;
+                setTimeout(() => play.done(), reduced() ? 0 : 450);
+                return;
+            }
+            // No pair: both turn back after a look.
+            busy = true;
+            round++;
+            setTimeout(() => {
+                turn(a, null);
+                turn(i, null);
+                busy = false;
+            }, reduced() ? 600 : 1000);
+        }),
+    );
+    const handle = w.open();
+    play.load();
+    return handle;
+}
+
 // --- The announcement: a picture, a few words, a code or a button — news,
 // a sale, a word of trust. The picture can come fogged, to wipe clear. ---
 
@@ -2024,8 +2188,13 @@ export function showBar(options: BarOptions): TabHandle {
         bar.setAttribute("data-pg-promo-from", back ? "start" : "end");
         at = mod(i, items.length);
         items.forEach((item, k) => {
-            item.hidden = k !== at;
+            // Not the hidden attribute: the others keep their room, so the
+            // bar stays as tall as the tallest — and a page's own
+            // [hidden] { display: none !important } (Tailwind) cannot fold them.
             item.toggleAttribute("data-pg-promo-current", k === at);
+            item.toggleAttribute("inert", k !== at);
+            if (k === at) item.removeAttribute("aria-hidden");
+            else item.setAttribute("aria-hidden", "true");
         });
         turn();
     }

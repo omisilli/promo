@@ -1,13 +1,13 @@
 # promo
 
 Campaign formats for a store — a wheel, scratch cards, gift boxes,
-sign-up codes, exit and back-button offers, corner cards, side tabs, a cart
+memory cards, sign-up codes, exit and back-button offers, corner cards, side tabs, a cart
 goal bar, a countdown, a top bar, an announcement and an app window with a
 QR — with a table of when to show each, the moments to wait for, and rules
 for how often. No dependencies.
 
-Twelve formats: **the wheel**, **the sign-up code**, **the scratch card**,
-**gift boxes**, **the side tab**, **the corner card**, **the cart goal
+Thirteen formats: **the wheel**, **the sign-up code**, **the scratch card**,
+**gift boxes**, **memory cards**, **the side tab**, **the corner card**, **the cart goal
 bar**, **the coupon with products**, **the countdown**, **the
 announcement**, **the top bar** and **the app + QR**. Three helpers:
 **when** — about to leave, idle, scrolled, a while on the page, the back
@@ -48,9 +48,9 @@ openWheel({
 ### Without a build step
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/promo@0.8.0/index.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/promo@0.9.0/index.css" />
 <script type="module">
-    import { openWheel, openSignup, openScratch, openPicks, showTab, showCorner, showCartGoal, showCountdown } from "https://cdn.jsdelivr.net/npm/@plusguard/promo@0.8.0/dist/index.js";
+    import { openWheel, openSignup, openScratch, openPicks, showTab, showCorner, showCartGoal, showCountdown } from "https://cdn.jsdelivr.net/npm/@plusguard/promo@0.9.0/dist/index.js";
     openWheel({ /* … */ });
 </script>
 ```
@@ -80,7 +80,7 @@ each format that is ready.
 | Idle | nothing touched for a while | wheel, corner card |
 | Browsing a while | three or four items seen, nothing in the cart | wheel, side tab |
 | From a campaign link | arrives with UTM from an ad, an e-mail, a post | wheel, announcement |
-| A date range | Black Friday, the end of the year | top bar, countdown, scratch cards, gift boxes |
+| A date range | Black Friday, the end of the year | top bar, countdown, scratch cards, gift boxes, memory cards |
 | Device | a sheet on a phone; a QR for the app on a computer | wheel, app + QR |
 | Not signed in | a visitor without an account | sign-up code, wheel |
 | After an order | the thank-you page: a code for the next order, or bring a friend | sign-up code, scratch cards |
@@ -270,6 +270,52 @@ openGifts({
 | `open` | `() => result`, or a promise of one — what the boxes hold | — |
 | `claim` | `(values, prize) => result` — a win's code, once the form is sent | the prize |
 | `boxes` | how many | `3` |
+| `layout` | `"modal"` or `"sheet"` | `"modal"` |
+| `id`, `title`, `text`, `fields`, `consents`, `button`, `labels`, `onResult`, `onClose` | as for the wheel | |
+
+## Memory cards
+
+Cards face down, a pair of each campaign. The visitor turns two at a
+time; the pair found is theirs. Like the gift boxes, the game comes first
+and only a win asks for the visitor's details.
+
+```ts
+import { openMemory } from "@plusguard/promo";
+
+openMemory({
+    id: "new-year",
+    pairs: 3,
+    title: "Find a pair, win!",
+    text: "Turn two cards — the pair you find is yours.",
+    fields: [{ name: "email", label: "E-mail", type: "email" }],
+    // As the cards show: the prize first, then the other campaigns.
+    open: () => fetch("/api/memory", { method: "POST" }).then((r) => r.json()),
+    claim: (values) =>
+        fetch("/api/memory/claim", { method: "POST", body: JSON.stringify(values) }).then((r) => r.json()),
+});
+```
+
+- **The site decides**, before a card is turned: `open` answers as the
+  gift boxes' does — `{ title, text?, reveal, win }` for a win to claim,
+  `{ title, text?, code?, reveal }` without a form. `reveal` is a list:
+  the prize first, then the other campaigns on the cards (up to
+  `pairs - 1`).
+- **The cards take their faces as they turn**, so the first pair found is
+  always the prize: the first turn never pairs, and the other campaigns
+  show once each — a pair of anything else never comes up. The cards not
+  turned stay face down at the end. A page that laid them out would let
+  anyone pick their campaign from the console.
+- **A no-pair** turns back after a second. The cards are buttons: the
+  keyboard turns them too, and each reads out its face once turned.
+- **Remembered** like the others: opened again, the pair found is face
+  up.
+- **Two layouts:** `"modal"` and `"sheet"`; on a narrow screen, a sheet.
+
+| Option | | Default |
+|---|---|---|
+| `open` | `() => result`, or a promise of one — the prize and the other campaigns | — |
+| `claim` | `(values, prize) => result` — a win's code, once the form is sent | the prize |
+| `pairs` | how many pairs, 2–6 | `3` |
 | `layout` | `"modal"` or `"sheet"` | `"modal"` |
 | `id`, `title`, `text`, `fields`, `consents`, `button`, `labels`, `onResult`, `onClose` | as for the wheel | |
 
@@ -755,8 +801,9 @@ The words every window uses, in English unless given:
 | `spin`, `spinning` | the wheel's button, and while it turns | `Spin`, `Spinning…` |
 | `claim`, `claiming` | the sign-up's and the scratch card's form button, and while it waits | `Show my code`, `One moment…` |
 | `email` | the sign-up's e-mail field, when it has no `fields` | `E-mail` |
-| `retry` | the scratch card's and the gift boxes' "try again" when the site did not answer | `Try again` |
+| `retry` | the games' "try again" when the site did not answer | `Try again` |
 | `pick` | under the gift boxes | `Pick a box` |
+| `pairs`, `card` | under the memory cards; a card face down, read out | `Turn two cards — find a pair`, `Card {n}` |
 | `scratch` | on the foil | `Scratch here` |
 | `revealAll` | under the card | `Reveal it all` |
 | `goalLeft`, `goalDone` | the cart goal bar: on the way, and past the last goal | `{amount} more for {goal}`, `{goal} — it's yours!` |
@@ -784,7 +831,8 @@ Every window, set on `:root` or `.pg-promo`:
 | `--pg-promo-code-bg`, `--pg-promo-code-line` | the code ticket | `#e4e4e7`, `#71717a` |
 | `--pg-promo-error` | the form's error | `#dc2626` |
 | `--pg-promo-offer` | the sign-up's offer, the scratch card's prize, the corner card's badge, the coupon's words and a product's badge | `#d9480f` |
-| `--pg-promo-scratch-card`, `--pg-promo-scratch-bg` | the scratch card, under its foil | `#f39c1f`, `#fff` |
+| `--pg-promo-scratch-card`, `--pg-promo-scratch-bg` | the scratch card and the memory cards' board; under the foil, a card's face | `#f39c1f`, `#fff` |
+| `--pg-promo-memory-back` | a memory card's back | `--pg-promo-offer` |
 | `--pg-promo-tab-bg`, `--pg-promo-tab-ink`, `--pg-promo-tab-radius` | the side tab | `#18181b`, `#fff`, `0.75rem` |
 | `--pg-promo-tab-top` | where along the edge (set by `top`) | `50%` |
 | `--pg-promo-z` | the side tab, the corner card, the goal bar, the countdown and the top bar above the page | `2147482000` |
@@ -806,7 +854,7 @@ Every window, set on `:root` or `.pg-promo`:
 | `--pg-promo-wheel-pointer-color`, `--pg-promo-wheel-won` | the pointer, the prize's outline | `#fff` |
 
 The window carries `data-pg-promo-layout`, `data-pg-promo-shape` (the
-layout it has now) and `data-pg-promo-state` (`working`, `scratching`, `picking`, `result`) for
+layout it has now) and `data-pg-promo-state` (`working`, `scratching`, `picking`, `playing`, `result`) for
 your own styles; a sign-up with a picture, `data-pg-promo-image`. The goal
 bar carries `data-pg-promo-goal` (`inline`, `top`, `bottom`),
 `data-pg-promo-done` past the last goal, and its dots
@@ -819,7 +867,7 @@ carries `data-pg-promo-bar` (`flow`, `sticky`, `fixed`); the app window
 ## Examples
 
 [`examples/static`](examples/static) — open `index.html` by
-double-clicking; the package comes from jsDelivr. All twelve formats with
+double-clicking; the package comes from jsDelivr. All thirteen formats with
 every setting — the cart goal bar with a small cart to fill — the tab's
 title and the frequency rules to try, and the table of scenarios, Turkish
 and English, with a button for each format; each trigger to set and see

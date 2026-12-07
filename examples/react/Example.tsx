@@ -7,6 +7,7 @@ import {
     getPromoVisitor,
     openApp,
     openGifts,
+    openMemory,
     openNotice,
     openPicks,
     openScratch,
@@ -70,6 +71,9 @@ type Settings = {
     bLayout: "modal" | "sheet";
     bBoxes: "3" | "4";
     bAsks: "email" | "none";
+    mLayout: "modal" | "sheet";
+    mPairs: "3" | "4";
+    mAsks: "email" | "none";
     nLayout: "modal" | "sheet";
     nPicture: "drawing" | "photo" | "none";
     nRatio: "band" | "own";
@@ -93,6 +97,7 @@ const FORMATS: Record<string, { tr: string; en: string; ready?: boolean }> = {
     wheel: { tr: "Çark", en: "Wheel", ready: true },
     scratch: { tr: "Kazı kartı", en: "Scratch cards", ready: true },
     gift: { tr: "Hediye kutusu", en: "Gift boxes", ready: true },
+    memory: { tr: "Hafıza kartları", en: "Memory cards", ready: true },
     signup: { tr: "Form karşılığı kod", en: "Sign-up code", ready: true },
     products: { tr: "Kupon + ürünler", en: "Coupon + products", ready: true },
     corner: { tr: "Köşe kartı", en: "Corner card", ready: true },
@@ -117,6 +122,8 @@ type Scenario = {
     tiles?: number;
     /** The gift boxes' title and text: Turkish, English. */
     gift?: [[string, string], [string, string]];
+    /** The memory cards' title and text: Turkish, English. */
+    memory?: [[string, string], [string, string]];
     /** Which announcement. */
     notice?: Notice;
     /** false: the scratch card asks for nothing — the store knows them. */
@@ -138,6 +145,7 @@ const SCENARIOS: Scenario[] = [
         formats: ["wheel", "signup", "scratch", "tab"],
         wheel: ["Çark Çevir, İndirimi Kazan!", "Spin the wheel, win a discount!"],
         gift: [["Hoş geldin hediyen", "Bir kutu seç, içindeki senin."], ["A welcome gift", "Pick a box — what is inside is yours."]],
+        memory: [["Eşini bul, kazan!", "İki kart çevir; bulduğun eş senin."], ["Find a pair, win!", "Turn two cards — the pair you find is yours."]],
         scratch: [["Kazı, kazan!", "Kartı kazı, altındaki indirim senin."], ["Scratch and win!", "Scratch the card — the discount under it is yours."]],
         signup: [["%10 indirim", "İlk siparişine özel", "E-postanı bırak, kodun hemen gelsin."], ["10% off", "On your first order", "Leave your e-mail and get your code now."]],
     },
@@ -253,9 +261,10 @@ const SCENARIOS: Scenario[] = [
         id: "dates",
         tr: ["Tarih aralığı", "Black Friday, yıl sonu — bitince kendiliğinden kapanır."],
         en: ["A date range", "Black Friday, the end of the year — closes by itself when it is over."],
-        formats: ["bar", "countdown", "scratch", "gift"],
+        formats: ["bar", "countdown", "scratch", "gift", "memory"],
         scratch: [["Black Friday kartı", "Üç aynısı gelirse indirim senin."], ["The Black Friday card", "Three of a kind and the discount is yours."]],
         gift: [["Yeni yıl hediyen burada", "Bir kutu seç, içindeki senin."], ["Your New Year gift is here", "Pick a box — what is inside is yours."]],
+        memory: [["Yeni yıl kartları", "Eşini bul, kampanya senin."], ["The New Year cards", "Find a pair — that campaign is yours."]],
         tiles: 3,
     },
     {
@@ -316,7 +325,7 @@ const TEXT = {
         money: (n: number) => `${n.toLocaleString("tr-TR")} TL`,
         ready: ["Kodun hazır!", "500 TL ve üzeri alışverişlerde geçerli."],
         claimText: "Kodunu almak için e-postanı bırak.",
-        labels: { close: "Kapat", spin: "Çevir", spinning: "Çark dönüyor…", claim: "Kodumu göster", claiming: "Bir saniye…", retry: "Tekrar dene", pick: "Bir kutu seç", scratch: "Kazımak için sürükle", revealAll: "Hepsini aç", add: "Sepete ekle", added: "Eklendi", days: "gün", hours: "saat", minutes: "dk", seconds: "sn", announcement: "Duyuru", previous: "Önceki", next: "Sonraki", scan: "Telefonunun kamerasıyla okut", getApp: "Uygulamayı indir", goalLeft: "{goal} için {amount} daha", goalDone: "{goal} senin!", email: "E-posta", copy: "Kopyala", copied: "Kopyalandı", continue: "Alışverişe devam et", error: "Bir sorun oldu, tekrar dener misin?" },
+        labels: { close: "Kapat", spin: "Çevir", spinning: "Çark dönüyor…", claim: "Kodumu göster", claiming: "Bir saniye…", retry: "Tekrar dene", pick: "Bir kutu seç", pairs: "İki kart çevir, eşini bul", card: "Kart {n}", scratch: "Kazımak için sürükle", revealAll: "Hepsini aç", add: "Sepete ekle", added: "Eklendi", days: "gün", hours: "saat", minutes: "dk", seconds: "sn", announcement: "Duyuru", previous: "Önceki", next: "Sonraki", scan: "Telefonunun kamerasıyla okut", getApp: "Uygulamayı indir", goalLeft: "{goal} için {amount} daha", goalDone: "{goal} senin!", email: "E-posta", copy: "Kopyala", copied: "Kopyalandı", continue: "Alışverişe devam et", error: "Bir sorun oldu, tekrar dener misin?" },
     },
     en: {
         text: "Today might be your lucky day.",
@@ -411,7 +420,7 @@ const CLOCK: Record<Settings["dEnds"], { code: string; tr: string[]; en: string[
     },
 };
 
-const TAB = { wheel: ["Çarkı çevir", "Spin the wheel"], scratch: ["Kartını kazı", "Scratch your card"], gift: ["Hediyeni seç", "Pick your gift"] };
+const TAB = { wheel: ["Çarkı çevir", "Spin the wheel"], scratch: ["Kartını kazı", "Scratch your card"], gift: ["Hediyeni seç", "Pick your gift"], memory: ["Kartları çevir", "Turn the cards"] };
 
 // The announcement: a new collection, a word of trust, free shipping, an ad's welcome.
 const BANNER =
@@ -470,15 +479,15 @@ function ago(at: number) {
 }
 
 // --- The site's server, played here: a prize by weight, a code. ---
-function pick() {
-    let n = Math.random() * PRIZES.reduce((t, p) => t + p.weight, 0);
-    return PRIZES.find((p) => (n -= p.weight) < 0) ?? PRIZES[0];
+function pick(from = PRIZES) {
+    let n = Math.random() * from.reduce((t, p) => t + p.weight, 0);
+    return from.find((p) => (n -= p.weight) < 0) ?? from[0];
 }
 const code = () => Array.from({ length: 9 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 32)]).join("");
 
 // --- Settings: kept in this browser. ---
 const KEY = "pg-example-promo";
-const DEFAULTS: Settings = { lang: "tr", layout: "side", asks: "phone", logo: "logo", sLayout: "modal", sAsks: "email", sImage: "image", xLayout: "modal", xTiles: "one", xAsks: "email", tSide: "right", tOpens: "signup", tAfter: "tab", cCorner: "bottom-left", cKind: "returning", cAfter: "tab", gPlace: "cart", gSteps: "tiers", pLayout: "modal", pKind: "back", pAdd: "add", dPlace: "inline", dEnds: "date", dWith: "code", bLayout: "modal", bBoxes: "3", bAsks: "email", nLayout: "modal", nPicture: "photo", nRatio: "own", nFog: "fog", nWith: "code", rPlace: "fixed", rMessages: "three", rClock: "tonight", aLayout: "modal", aDevice: "auto", wWords: "two", wIcon: "gift", fVisit: "1", fClose: "1", fOrder: "never", eWhen: "exit" };
+const DEFAULTS: Settings = { lang: "tr", layout: "side", asks: "phone", logo: "logo", sLayout: "modal", sAsks: "email", sImage: "image", xLayout: "modal", xTiles: "one", xAsks: "email", tSide: "right", tOpens: "signup", tAfter: "tab", cCorner: "bottom-left", cKind: "returning", cAfter: "tab", gPlace: "cart", gSteps: "tiers", pLayout: "modal", pKind: "back", pAdd: "add", dPlace: "inline", dEnds: "date", dWith: "code", bLayout: "modal", bBoxes: "3", bAsks: "email", mLayout: "modal", mPairs: "3", mAsks: "email", nLayout: "modal", nPicture: "photo", nRatio: "own", nFog: "fog", nWith: "code", rPlace: "fixed", rMessages: "three", rClock: "tonight", aLayout: "modal", aDevice: "auto", wWords: "two", wIcon: "gift", fVisit: "1", fClose: "1", fOrder: "never", eWhen: "exit" };
 
 function Choice<K extends keyof Settings>({ label, name, options, s, set }: { label: string; name: K; options: [Settings[K], string][]; s: Settings; set: (s: Settings) => void }) {
     return (
@@ -698,6 +707,7 @@ export default function PromoExample() {
         signup: showSignup,
         scratch: showScratch,
         gift: showGifts,
+        memory: showMemory,
         notice: (sc) => showNotice(sc.notice ?? "summer"),
         bar: () => topBar(),
         app: () => showApp(),
@@ -847,6 +857,54 @@ export default function PromoExample() {
         });
     }
 
+    // Memory cards: the prize first, then the other campaigns on the cards.
+    function showMemory(scenario: Scenario) {
+        const t = TEXT[s.lang];
+        const [title, text] = (scenario.memory ?? SCENARIOS[0].memory)![s.lang === "tr" ? 0 : 1];
+        const pairs = Number(s.mPairs);
+        const label = (p: Prize) => p[s.lang][0].replace("\n", " ");
+        const asks = s.mAsks === "email";
+        open.current = openMemory({
+            id: "example-memory-" + scenario.id,
+            layout: s.mLayout,
+            pairs,
+            title,
+            text,
+            fields: asks ? [{ name: "email", label: t.email, type: "email" }] : [],
+            consents: asks
+                ? [
+                      { name: "kvkk", html: t.kvkk, required: true },
+                      { name: "etk", html: t.etk },
+                  ]
+                : [],
+            labels: t.labels,
+            // In a store: fetch("/api/memory", { method: "POST" }).then((r) => r.json())
+            open: async () => {
+                await new Promise((r) => setTimeout(r, 400));
+                // A game of pairs: always a win.
+                const wins = PRIZES.filter((x) => !x.lose);
+                const p = pick(wins);
+                const others = wins
+                    .filter((x) => x !== p)
+                    .sort(() => Math.random() - 0.5)
+                    .slice(0, pairs - 1)
+                    .map(label);
+                const reveal = [label(p), ...others];
+                if (asks) return { segment: p.id, title: p[s.lang][1], text: t.claimText, win: true, reveal };
+                return { title: p[s.lang][1], text: p[s.lang][2], code: code(), reveal };
+            },
+            claim: async (values, prize) => {
+                await new Promise((r) => setTimeout(r, 400));
+                const p = PRIZES.find((x) => x.id === prize.segment) ?? PRIZES[0];
+                return { title: p[s.lang][1], text: p[s.lang][2], code: code() };
+            },
+            onClose: (r) => {
+                open.current = null;
+                left(r, "memory", scenario);
+            },
+        });
+    }
+
     function showNotice(kind: Notice, extra: { id?: string; title?: string; text?: string; onClose?: () => void } = {}) {
         const n = NOTICES[kind];
         const [offer, title, text, action] = n[s.lang];
@@ -965,7 +1023,7 @@ export default function PromoExample() {
     }
 
     // The side tab: the offer, or a word for the window it opens.
-    function leaveTab(kind: "wheel" | "signup" | "scratch" | "gift", scenario: Scenario) {
+    function leaveTab(kind: "wheel" | "signup" | "scratch" | "gift" | "memory", scenario: Scenario) {
         const i = s.lang === "tr" ? 0 : 1;
         tab.current = showTab({
             id: "example-tab",
@@ -976,7 +1034,7 @@ export default function PromoExample() {
         });
     }
     // Closed without a code: the offer waits on the edge.
-    function left(result: PromoResult | null, kind: "wheel" | "signup" | "scratch" | "gift", scenario: Scenario) {
+    function left(result: PromoResult | null, kind: "wheel" | "signup" | "scratch" | "gift" | "memory", scenario: Scenario) {
         if (!result && s.tAfter === "tab") leaveTab(kind, scenario);
     }
 
@@ -991,7 +1049,7 @@ export default function PromoExample() {
 
             <section>
                 <h2>Biçimler · Formats</h2>
-                <p>Twelve, each with its settings — and, after them, three helpers: when to show, the tab's title, and how often.</p>
+                <p>Thirteen, each with its settings — and, after them, three helpers: when to show, the tab's title, and how often.</p>
             </section>
 
             <article className="card">
@@ -1223,6 +1281,29 @@ export default function PromoExample() {
                     </button>
                 </div>
                 <p className="note">One pick a visitor, kept like the others: opened again, the boxes are as they were left. The boxes take the accent colour; a narrow screen gets a sheet.</p>
+            </article>
+
+            <article className="card">
+                <div>
+                    <h3>Hafıza kartları · Memory cards</h3>
+                    <p>
+                        Cards face down, a pair of each campaign; turn two at a time, and the pair found is the visitor's. Like the boxes, the game comes first and a win asks for the e-mail. <code>open</code> asks the site for the prize — the cards take their faces as they turn, so the first pair is always it.
+                    </p>
+                </div>
+                <div className="settings">
+                    <Choice label="Yerleşim · Layout" name="mLayout" s={s} set={set} options={[["modal", "Modal"], ["sheet", "Sheet"]]} />
+                    <Choice label="Çiftler · Pairs" name="mPairs" s={s} set={set} options={[["3", "Three"], ["4", "Four"]]} />
+                    <Choice label="İstenen bilgi · Asks for" name="mAsks" s={s} set={set} options={[["email", "E-mail"], ["none", "Nothing"]]} />
+                </div>
+                <div className="actions">
+                    <button type="button" className="button" onClick={() => showMemory(SCENARIOS[0])}>
+                        Show the cards
+                    </button>
+                    <button type="button" className="button secondary" onClick={startOver}>
+                        Start over
+                    </button>
+                </div>
+                <p className="note">The first turn never pairs; the other campaigns show once each, so no other pair can be made. One game a visitor: opened again, the pair found is face up. Cards not turned stay face down.</p>
             </article>
 
             <article className="card">

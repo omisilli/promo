@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import {
     forgetPromo,
     getPromoSeen,
+    getPromoVisitor,
     openApp,
     openGifts,
     openNotice,
@@ -19,6 +20,11 @@ import {
     showCorner,
     showCountdown,
     showTab,
+    whenBackButton,
+    whenExitIntent,
+    whenIdle,
+    whenScrolled,
+    whenTimeOnPage,
     type GoalHandle,
     type PromoHandle,
     type PromoResult,
@@ -65,9 +71,11 @@ type Settings = {
     bBoxes: "3" | "4";
     bAsks: "email" | "none";
     nLayout: "modal" | "sheet";
-    nImage: "clear" | "fog" | "none";
+    nPicture: "drawing" | "photo" | "none";
+    nRatio: "band" | "own";
+    nFog: "clear" | "fog";
     nWith: "code" | "action";
-    rPlace: "flow" | "sticky";
+    rPlace: "flow" | "sticky" | "fixed";
     rMessages: "one" | "three";
     rClock: "tonight" | "none";
     aLayout: "modal" | "sheet";
@@ -77,6 +85,7 @@ type Settings = {
     fVisit: "1" | "2" | "0";
     fClose: "1" | "7" | "0";
     fOrder: "never" | "still";
+    eWhen: "exit" | "idle" | "scroll" | "time" | "back";
 };
 
 // --- What the windows say, in both languages. ---
@@ -432,6 +441,8 @@ const NOTICES: Record<Notice, { code?: string; tr: (string | null)[]; en: (strin
     },
 };
 const WIPE = ["Görmek için sil", "Wipe to see"];
+// A photo kept with the static example, 4:5 — from Unsplash, as the stories example's.
+const PHOTO = new URL("../static/media/sea.jpg", import.meta.url).href;
 
 // The top bar: free shipping, a code, easy returns — a clock to tonight.
 const BAR = {
@@ -467,7 +478,7 @@ const code = () => Array.from({ length: 9 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ2345
 
 // --- Settings: kept in this browser. ---
 const KEY = "pg-example-promo";
-const DEFAULTS: Settings = { lang: "tr", layout: "side", asks: "phone", logo: "logo", sLayout: "modal", sAsks: "email", sImage: "image", xLayout: "modal", xTiles: "one", xAsks: "email", tSide: "right", tOpens: "signup", tAfter: "tab", cCorner: "bottom-left", cKind: "returning", cAfter: "tab", gPlace: "cart", gSteps: "tiers", pLayout: "modal", pKind: "back", pAdd: "add", dPlace: "inline", dEnds: "date", dWith: "code", bLayout: "modal", bBoxes: "3", bAsks: "email", nLayout: "modal", nImage: "fog", nWith: "code", rPlace: "sticky", rMessages: "three", rClock: "tonight", aLayout: "modal", aDevice: "auto", wWords: "two", wIcon: "gift", fVisit: "1", fClose: "1", fOrder: "never" };
+const DEFAULTS: Settings = { lang: "tr", layout: "side", asks: "phone", logo: "logo", sLayout: "modal", sAsks: "email", sImage: "image", xLayout: "modal", xTiles: "one", xAsks: "email", tSide: "right", tOpens: "signup", tAfter: "tab", cCorner: "bottom-left", cKind: "returning", cAfter: "tab", gPlace: "cart", gSteps: "tiers", pLayout: "modal", pKind: "back", pAdd: "add", dPlace: "inline", dEnds: "date", dWith: "code", bLayout: "modal", bBoxes: "3", bAsks: "email", nLayout: "modal", nPicture: "photo", nRatio: "own", nFog: "fog", nWith: "code", rPlace: "fixed", rMessages: "three", rClock: "tonight", aLayout: "modal", aDevice: "auto", wWords: "two", wIcon: "gift", fVisit: "1", fClose: "1", fOrder: "never", eWhen: "exit" };
 
 function Choice<K extends keyof Settings>({ label, name, options, s, set }: { label: string; name: K; options: [Settings[K], string][]; s: Settings; set: (s: Settings) => void }) {
     return (
@@ -498,6 +509,10 @@ export default function PromoExample() {
     const [awayOn, setAwayOn] = useState(false);
     // What the frequency rules said last, and what is kept so far.
     const [limit, setLimit] = useState("");
+    // The trigger set, and what it said last; who the visitor is.
+    const stopTrigger = useRef<(() => void) | null>(null);
+    const [triggerSays, setTriggerSays] = useState("Not set.");
+    const [visitor, setVisitor] = useState("");
     // The cart here is a number; on a site, the cart's own.
     const [total, setTotal] = useState(0);
 
@@ -514,6 +529,7 @@ export default function PromoExample() {
             clock.current?.remove();
             bar.current?.remove();
             away.current?.remove();
+            stopTrigger.current?.();
         };
     }, []);
 
@@ -529,7 +545,10 @@ export default function PromoExample() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [s.wWords, s.wIcon, s.lang]);
 
-    useEffect(() => paintLimit(), []);
+    useEffect(() => {
+        paintLimit();
+        paintVisitor();
+    }, []);
 
     // A setting changed: the countdown again, as set.
     useEffect(() => {
@@ -834,8 +853,10 @@ export default function PromoExample() {
         const withCode = s.nWith === "code" && n.code;
         open.current = openNotice({
             layout: s.nLayout,
-            image: s.nImage === "none" ? undefined : BANNER,
-            wipe: s.nImage === "fog" ? WIPE[s.lang === "tr" ? 0 : 1] : undefined,
+            image: s.nPicture === "none" ? undefined : s.nPicture === "photo" ? PHOTO : BANNER,
+            imageAlt: s.nPicture === "photo" ? (s.lang === "tr" ? "Yukarıdan dalgalar" : "Waves from above") : undefined,
+            imageRatio: s.nRatio === "own" ? "auto" : undefined,
+            wipe: s.nFog === "fog" ? WIPE[s.lang === "tr" ? 0 : 1] : undefined,
             offer: offer ?? undefined,
             title: title!,
             text: text!,
@@ -856,7 +877,7 @@ export default function PromoExample() {
         tonight.setHours(23, 59, 59, 999);
         bar.current = showBar({
             id: "example-bar",
-            sticky: s.rPlace === "sticky",
+            place: s.rPlace,
             messages: s.rMessages === "three" ? m : [m[0]],
             until: s.rClock === "tonight" ? tonight : undefined,
             labels: TEXT[s.lang].labels,
@@ -916,6 +937,31 @@ export default function PromoExample() {
     function startOver() {
         forgetPromo();
         paintLimit();
+        paintVisitor();
+    }
+
+    // Triggers: each waits for its moment, then opens its scenario's format.
+    const SC = (id: string) => SCENARIOS.find((sc) => sc.id === id)!;
+    const WHEN: Record<Settings["eWhen"], [string, (cb: () => void) => () => void, () => void, string]> = {
+        exit: ["About to leave", whenExitIntent, () => showSignup(SC("exit")), "Move the pointer out of the top of the window — on a phone, read down the page and flick back up, or leave the tab for 5 s."],
+        idle: ["Idle, 10 s", (cb) => whenIdle(cb, { seconds: 10 }), () => cornerCard(SC("idle")), "Touch nothing for 10 seconds."],
+        scroll: ["Half the page", (cb) => whenScrolled(cb, { percent: 50 }), () => showSignup(SC("first")), "Scroll past half of the page."],
+        time: ["10 s on the page", (cb) => whenTimeOnPage(cb, { seconds: 10 }), () => showWheel(SC("first")), "Stay 10 seconds on the page, in view."],
+        back: ["The back button", whenBackButton, () => showPicks("back"), "Tap the page once, then press the browser's back button."],
+    };
+    function armTrigger() {
+        stopTrigger.current?.();
+        const [name, when, open, how] = WHEN[s.eWhen];
+        setTriggerSays("Waiting. " + how);
+        stopTrigger.current = when(() => {
+            setTriggerSays(`Fired: ${name}, at ${new Date().toLocaleTimeString()}.`);
+            stopTrigger.current = null;
+            open();
+        });
+    }
+    function paintVisitor() {
+        const v = getPromoVisitor();
+        setVisitor(`This visitor: visit ${v.visits} · page ${v.pages} of this visit · from ${v.source ?? v.referrer ?? "no link"} · ${v.device}.`);
     }
 
     // The side tab: the offer, or a word for the window it opens.
@@ -945,7 +991,7 @@ export default function PromoExample() {
 
             <section>
                 <h2>Biçimler · Formats</h2>
-                <p>Twelve, each with its settings — and, after them, two helpers: the tab's title, and how often.</p>
+                <p>Twelve, each with its settings — and, after them, three helpers: when to show, the tab's title, and how often.</p>
             </section>
 
             <article className="card">
@@ -1186,7 +1232,9 @@ export default function PromoExample() {
                 </div>
                 <div className="settings">
                     <Choice label="Yerleşim · Layout" name="nLayout" s={s} set={set} options={[["modal", "Modal"], ["sheet", "Sheet"]]} />
-                    <Choice label="Görsel · A picture" name="nImage" s={s} set={set} options={[["clear", "Clear"], ["fog", "Fogged, to wipe"], ["none", "None"]]} />
+                    <Choice label="Görsel · A picture" name="nPicture" s={s} set={set} options={[["drawing", "A drawing"], ["photo", "A photo"], ["none", "None"]]} />
+                    <Choice label="Oran · Shape" name="nRatio" s={s} set={set} options={[["band", "A band, 16:10"], ["own", "Its own"]]} />
+                    <Choice label="Buğu · Fog" name="nFog" s={s} set={set} options={[["clear", "Clear"], ["fog", "Fogged, to wipe"]]} />
                     <Choice label="Altında · Below it" name="nWith" s={s} set={set} options={[["code", "A code"], ["action", "A button"]]} />
                 </div>
                 <div className="actions">
@@ -1195,7 +1243,7 @@ export default function PromoExample() {
                     </button>
                 </div>
                 <p className="note">
-                    Half wiped, the fog goes by itself; it only hides the picture, so the words and the code are there for everyone from the start. A link button leaves the window open behind it, for the way back.
+                    "Its own" gives the box the picture's shape — a 4:5 photo stays 4:5 — up to most of the screen; a band crops it to 16:10. Half wiped, the fog goes by itself; it only hides the picture, so the words and the code are there for everyone from the start. A link button leaves the window open behind it, for the way back.
                 </p>
             </article>
 
@@ -1205,7 +1253,7 @@ export default function PromoExample() {
                     <p>One line above the page: free shipping, a code, a few messages in turn — a clock beside them. In the page's flow, or stuck to the top as the page scrolls.</p>
                 </div>
                 <div className="settings">
-                    <Choice label="Yeri · Place" name="rPlace" s={s} set={set} options={[["flow", "In the flow"], ["sticky", "Stays at the top"]]} />
+                    <Choice label="Yeri · Place" name="rPlace" s={s} set={set} options={[["flow", "In the flow"], ["sticky", "Stays at the top"], ["fixed", "Fixed over the page"]]} />
                     <Choice label="Mesajlar · Messages" name="rMessages" s={s} set={set} options={[["one", "One"], ["three", "Three in turn"]]} />
                     <Choice label="Saat · Clock" name="rClock" s={s} set={set} options={[["tonight", "To tonight"], ["none", "None"]]} />
                 </div>
@@ -1241,8 +1289,50 @@ export default function PromoExample() {
 
             <section>
                 <h2>Yardımcılar · Helpers</h2>
-                <p>Not formats of their own: a word in the tab's title, and how often each format may show.</p>
+                <p>Not formats of their own: when a format shows, a word in the tab's title, and how often each may show.</p>
             </section>
+
+            <article className="card">
+                <div>
+                    <h3>Tetikleyiciler · Triggers</h3>
+                    <p>
+                        The moments the scenarios wait for: about to leave, idle, half the page read, a while on the page, the back button — and who the visitor is. Each calls the site's function once; the site opens what suits it.
+                    </p>
+                </div>
+                <div className="settings">
+                    <Choice
+                        label="Tetik · Trigger"
+                        name="eWhen"
+                        s={s}
+                        set={set}
+                        options={[
+                            ["exit", "About to leave"],
+                            ["idle", "Idle, 10 s"],
+                            ["scroll", "Half the page"],
+                            ["time", "10 s on the page"],
+                            ["back", "The back button"],
+                        ]}
+                    />
+                </div>
+                <div className="actions">
+                    <button type="button" className="button" onClick={armTrigger}>
+                        Set it
+                    </button>
+                    <button
+                        type="button"
+                        className="button secondary"
+                        onClick={() => {
+                            stopTrigger.current?.();
+                            stopTrigger.current = null;
+                            setTriggerSays("Not set.");
+                        }}
+                    >
+                        Stop it
+                    </button>
+                </div>
+                <p className="note">{triggerSays}</p>
+                <p className="note">{visitor}</p>
+            </article>
 
             <article className="card">
                 <div>

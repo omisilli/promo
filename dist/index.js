@@ -4,8 +4,9 @@
  * Twelve formats: the wheel, the sign-up code, the scratch card, gift
  * boxes, the side tab, the corner card, the cart goal bar, the coupon with
  * products, the countdown, the announcement, the top bar and the app + QR.
- * Two helpers: the tab's title while the visitor is away, and the rules
- * for how often each may show.
+ * Three helpers: when — about to leave, idle, scrolled, a while on the
+ * page, the back button, who the visitor is — the tab's title while the
+ * visitor is away, and the rules for how often each may show.
  *
  *   openWheel({
  *       segments: [{ id: "p4", label: "%4" }, { id: "tl350", label: "350 TL" }, …],
@@ -30,7 +31,7 @@
  * window with an `id` remembers its result in this browser (localStorage,
  * `pg-promo`): opened again, it shows the code it gave, not a second try.
  */
-export const VERSION = "0.7.0";
+export const VERSION = "0.8.0";
 const LABELS = {
     close: "Close",
     spin: "Spin",
@@ -99,6 +100,9 @@ export function forgetPromo(id) {
         localStorage.removeItem(CLOCKS);
         localStorage.removeItem(SEEN);
         sessionStorage.removeItem(VISIT);
+        localStorage.removeItem(VISITOR);
+        sessionStorage.removeItem(VISITOR);
+        counted = false;
     }
     catch { }
 }
@@ -971,6 +975,26 @@ export function openNotice(options) {
         group.append(img);
         w.panel.append(group);
         w.dialog.setAttribute("data-pg-promo-image", "");
+        // Its box takes the shape; the picture fills it.
+        // A tall or square one stands beside the words in a modal.
+        const shape = (w0, h0) => {
+            if (!w0 || !h0)
+                return;
+            group.style.setProperty("--pg-promo-notice-ratio", `${w0} / ${h0}`);
+            w.dialog.toggleAttribute("data-pg-promo-tall", w0 <= h0);
+        };
+        const ratio = options.imageRatio;
+        const own = () => shape(img.naturalWidth, img.naturalHeight);
+        if (ratio === "auto") {
+            if (img.complete)
+                own();
+            else
+                img.addEventListener("load", own, { once: true });
+        }
+        else if (ratio) {
+            const [a, b = 1] = ratio.split("/").map(Number);
+            shape(a, b);
+        }
         if (options.wipe) {
             // Once the window is open and the picture has its size.
             const hint = options.wipe;
@@ -1472,7 +1496,7 @@ export function showBar(options) {
     const id = options.id ?? `bar-${++uid}`;
     bars.get(id)?.();
     const bar = el("div", "pg-promo-bar");
-    bar.setAttribute("data-pg-promo-bar", options.sticky ? "sticky" : "flow");
+    bar.setAttribute("data-pg-promo-bar", options.place ?? "flow");
     bar.setAttribute("role", "region");
     bar.setAttribute("aria-label", L.announcement);
     const inner = el("div", "pg-promo-bar-inner");
@@ -1507,8 +1531,7 @@ export function showBar(options) {
         at = mod(i, items.length);
         items.forEach((item, k) => {
             item.hidden = k !== at;
-            if (k === at)
-                item.removeAttribute("aria-hidden");
+            item.toggleAttribute("data-pg-promo-current", k === at);
         });
         turn();
     }
@@ -1985,4 +2008,229 @@ export function showAwayTitle(options) {
     }
     away = remove;
     return { remove };
+}
+// A window open: wait for it to close, so two never stack.
+function whenFree(fire) {
+    const open = document.querySelector("dialog.pg-promo[open]");
+    if (open)
+        open.addEventListener("close", () => setTimeout(() => whenFree(fire), 600), { once: true });
+    else
+        fire();
+}
+// Listens until stopped; each trigger is one of these.
+function trigger(cb, o, arm) {
+    let stopped = false;
+    let disarm = () => { };
+    const stop = () => {
+        stopped = true;
+        disarm();
+    };
+    disarm = arm(() => {
+        if (stopped)
+            return;
+        if (o.once !== false)
+            stop();
+        whenFree(cb);
+    });
+    return stop;
+}
+const touch = () => matchMedia("(hover: none)").matches;
+/**
+ * About to leave: on a computer the pointer heads out of the top of the
+ * window; on a phone a quick scroll back up, or a return to the tab after
+ * a while away. Returns a function that stops it.
+ */
+export function whenExitIntent(cb, options = {}) {
+    const from = Date.now() + (options.after ?? 3) * 1000;
+    return trigger(cb, options, (fire) => {
+        const ready = () => Date.now() >= from;
+        const onOut = (e) => {
+            if (!e.relatedTarget && e.clientY <= 0 && ready())
+                fire();
+        };
+        // A fling up after reading down the page.
+        let deepest = 0;
+        let mark = { y: scrollY, t: performance.now() };
+        const onScroll = () => {
+            const y = scrollY;
+            const t = performance.now();
+            deepest = Math.max(deepest, y);
+            if (t - mark.t > 300 || y > mark.y)
+                mark = { y, t };
+            else if (mark.y - y > 120 && deepest > 400 && ready())
+                fire();
+        };
+        let hiddenAt = 0;
+        const away = (options.away ?? 5) * 1000;
+        const onVisible = () => {
+            if (document.hidden)
+                hiddenAt = Date.now();
+            else if (hiddenAt && away && Date.now() - hiddenAt >= away && ready())
+                fire();
+        };
+        const phone = touch();
+        if (phone) {
+            addEventListener("scroll", onScroll, { passive: true });
+            document.addEventListener("visibilitychange", onVisible);
+        }
+        else
+            document.addEventListener("mouseout", onOut);
+        return () => {
+            document.removeEventListener("mouseout", onOut);
+            removeEventListener("scroll", onScroll);
+            document.removeEventListener("visibilitychange", onVisible);
+        };
+    });
+}
+// A timer that counts only while the page is in view.
+function visibleTimer(ms, done) {
+    let left = ms;
+    let start = 0;
+    let timer = 0;
+    const run = () => {
+        start = Date.now();
+        timer = window.setTimeout(done, left);
+    };
+    const pause = () => {
+        clearTimeout(timer);
+        left -= Date.now() - start;
+    };
+    const onVisible = () => (document.hidden ? pause() : run());
+    document.addEventListener("visibilitychange", onVisible);
+    if (!document.hidden)
+        run();
+    return {
+        reset() {
+            clearTimeout(timer);
+            left = ms;
+            if (!document.hidden)
+                run();
+        },
+        stop() {
+            clearTimeout(timer);
+            document.removeEventListener("visibilitychange", onVisible);
+        },
+    };
+}
+/** After `seconds` with no touch, key, pointer or scroll — the page in view. Default 30. */
+export function whenIdle(cb, options = {}) {
+    return trigger(cb, options, (fire) => {
+        const t = visibleTimer((options.seconds ?? 30) * 1000, () => {
+            fire();
+            if (options.once === false)
+                t.reset();
+        });
+        const events = ["pointermove", "pointerdown", "keydown", "scroll", "wheel", "touchstart"];
+        const busy = () => t.reset();
+        events.forEach((e) => addEventListener(e, busy, { passive: true }));
+        return () => {
+            t.stop();
+            events.forEach((e) => removeEventListener(e, busy));
+        };
+    });
+}
+/** After `seconds` on the page, counted while it is in view. Default 10. */
+export function whenTimeOnPage(cb, options = {}) {
+    return trigger(cb, {}, (fire) => {
+        const t = visibleTimer((options.seconds ?? 10) * 1000, fire);
+        return () => t.stop();
+    });
+}
+/** Once the visitor has scrolled `percent` of the page. Default 50. */
+export function whenScrolled(cb, options = {}) {
+    return trigger(cb, options, (fire) => {
+        let frame = 0;
+        let past = false;
+        const check = () => {
+            frame = 0;
+            const room = document.documentElement.scrollHeight - innerHeight;
+            const now = room > 0 && (scrollY / room) * 100 >= (options.percent ?? 50);
+            // Again only after going back above it.
+            if (now && !past)
+                fire();
+            past = now;
+        };
+        const onScroll = () => {
+            if (!frame)
+                frame = requestAnimationFrame(check);
+        };
+        addEventListener("scroll", onScroll, { passive: true });
+        return () => {
+            cancelAnimationFrame(frame);
+            removeEventListener("scroll", onScroll);
+        };
+    });
+}
+/**
+ * The back button: an entry is added to the history after the visitor's
+ * first tap or key — browsers skip one added before — and pressing back
+ * lands on the page again, calling `cb`. To leave after all, the site
+ * calls `history.back()`. Once.
+ */
+export function whenBackButton(cb) {
+    return trigger(cb, {}, (fire) => {
+        let armed = false;
+        const arm = () => {
+            if (armed)
+                return;
+            armed = true;
+            removeEventListener("pointerdown", arm);
+            removeEventListener("keydown", arm);
+            // The router's own state kept with it — Next.js and the like.
+            history.pushState({ ...(history.state ?? {}), pgPromo: true }, "");
+            addEventListener("popstate", onPop);
+        };
+        const onPop = () => {
+            if (history.state?.pgPromo)
+                return;
+            removeEventListener("popstate", onPop);
+            fire();
+        };
+        addEventListener("pointerdown", arm);
+        addEventListener("keydown", arm);
+        return () => {
+            removeEventListener("pointerdown", arm);
+            removeEventListener("keydown", arm);
+            removeEventListener("popstate", onPop);
+        };
+    });
+}
+const VISITOR = "pg-promo-visitor";
+let counted = false;
+/**
+ * Who the visitor is, for the scenarios: a first visit or a return, how
+ * many pages so far, where from, which device. The first call on a page
+ * counts the page — call it on every page.
+ */
+export function getPromoVisitor() {
+    let total = { visits: 0, first: Date.now() };
+    let now = { pages: 0 };
+    try {
+        total = { ...total, ...JSON.parse(localStorage.getItem(VISITOR) || "{}") };
+        const kept = sessionStorage.getItem(VISITOR);
+        if (kept)
+            now = JSON.parse(kept);
+        if (!counted) {
+            counted = true;
+            if (!kept) {
+                // The first page of a visit: where it came from.
+                total.visits++;
+                const q = new URLSearchParams(location.search);
+                now.source = q.get("utm_source") ?? undefined;
+                now.medium = q.get("utm_medium") ?? undefined;
+                now.campaign = q.get("utm_campaign") ?? undefined;
+                try {
+                    const from = document.referrer && new URL(document.referrer).host;
+                    if (from && from !== location.host)
+                        now.referrer = from;
+                }
+                catch { }
+            }
+            now.pages++;
+            localStorage.setItem(VISITOR, JSON.stringify(total));
+            sessionStorage.setItem(VISITOR, JSON.stringify(now));
+        }
+    }
+    catch { }
+    return { ...total, ...now, device: phone() ?? "computer" };
 }

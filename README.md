@@ -3,14 +3,16 @@
 Campaign formats for a store — a wheel, scratch cards, gift boxes,
 sign-up codes, exit and back-button offers, corner cards, side tabs, a cart
 goal bar, a countdown, a top bar, an announcement and an app window with a
-QR — with a table of when to show each, and rules for how often. No
-dependencies.
+QR — with a table of when to show each, the moments to wait for, and rules
+for how often. No dependencies.
 
 Twelve formats: **the wheel**, **the sign-up code**, **the scratch card**,
 **gift boxes**, **the side tab**, **the corner card**, **the cart goal
 bar**, **the coupon with products**, **the countdown**, **the
-announcement**, **the top bar** and **the app + QR**. Two helpers: **the
-tab's title** while the visitor is away, and **how often** each may show.
+announcement**, **the top bar** and **the app + QR**. Three helpers:
+**when** — about to leave, idle, scrolled, a while on the page, the back
+button, and who the visitor is — **the tab's title** while the visitor is
+away, and **how often** each may show.
 
 ```sh
 npm install @plusguard/promo
@@ -46,9 +48,9 @@ openWheel({
 ### Without a build step
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/promo@0.7.0/index.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/promo@0.8.0/index.css" />
 <script type="module">
-    import { openWheel, openSignup, openScratch, openPicks, showTab, showCorner, showCartGoal, showCountdown } from "https://cdn.jsdelivr.net/npm/@plusguard/promo@0.7.0/dist/index.js";
+    import { openWheel, openSignup, openScratch, openPicks, showTab, showCorner, showCartGoal, showCountdown } from "https://cdn.jsdelivr.net/npm/@plusguard/promo@0.8.0/dist/index.js";
     openWheel({ /* … */ });
 </script>
 ```
@@ -526,6 +528,7 @@ import { openNotice } from "@plusguard/promo";
 openNotice({
     id: "summer",
     image: "/promo/summer.jpg",
+    imageRatio: "auto", // the picture's own shape
     wipe: "Wipe to see", // the picture fogged, these words on it
     offer: "Up to 40% off",
     title: "The summer collection is here",
@@ -540,14 +543,21 @@ openNotice({
 - **Under the words:** a `code` with Copy, an `action` (a link, or a
   click), or both; "Continue shopping" closes it. A link leaves the window
   open behind it.
+- **The picture's shape:** a 16:10 band by default, the picture cropped
+  to it; `imageRatio` gives another, or `"auto"` the picture's own — a 4:5
+  poster stays 4:5. Its box carries the shape, the picture fills it. A
+  wide one goes across the top; a tall or square one stands beside the
+  words in a modal (`data-pg-promo-tall`), and across the top of a sheet,
+  cropped past half the screen.
 - **Two layouts:** `"modal"` and `"sheet"`; on a narrow screen, a sheet,
-  the picture a band across its top.
+  the picture across its top.
 
 | Option | | Default |
 |---|---|---|
 | `title` | | — |
 | `text`, `offer` | the words; large above the title | none |
 | `image`, `imageAlt` | a picture across the top | none |
+| `imageRatio` | its shape: `"4 / 5"`, or `"auto"` for the picture's own | `"16 / 10"`, a band |
 | `wipe` | fogs the picture; the words on the fog | none |
 | `code` | a code to copy | none |
 | `action` | `{ label, href }` or `{ label, onClick }` | none: "Continue shopping" |
@@ -565,7 +575,7 @@ import { showBar } from "@plusguard/promo";
 
 showBar({
     id: "top-bar",
-    sticky: true,
+    place: "sticky",
     until: "2026-11-30T23:59:59+03:00",
     messages: [
         { text: "Free shipping over ₺1,000", href: "/shipping" },
@@ -575,9 +585,12 @@ showBar({
 });
 ```
 
-- **In the page:** at the start of `<body>` (or of `target`), in the flow;
-  `sticky` keeps it at the top as the page scrolls. Closed, it folds up and
-  the page moves up under it.
+- **Where:** at the start of `<body>` (or of `target`), in the flow;
+  `"sticky"` keeps it at the top as the page scrolls; `"fixed"` puts it
+  over the top of the page from the start — the page's own header under
+  it. Closed, it folds up.
+- **One height:** every message sits in the same place, so the bar is as
+  tall as the tallest — one with a code — and does not jump as they turn.
 - **Messages in turn** every `every` seconds; they wait while the pointer
   or the focus is on the bar, and the arrows step through them. On a narrow
   screen the arrows give way to the words.
@@ -591,7 +604,7 @@ showBar({
 | `messages` | strings, or `{ text, href?, code? }` | — |
 | `every` | seconds each stays | `4` |
 | `until`, `minutes` | a clock beside them | none |
-| `sticky` | stays at the top | `false` |
+| `place` | `"flow"`, `"sticky"`, `"fixed"` | `"flow"` |
 | `target` | an element to sit at the start of | `<body>` |
 | `closable` | a × | `true` |
 | `id` | one bar for each; its close kept under it | a new one |
@@ -636,6 +649,50 @@ openApp({
 | `device` | `"ios"`, `"android"` or `"computer"` | read from the browser |
 | `layout` | `"modal"` or `"sheet"` | `"modal"` |
 | `id`, `labels`, `onClose` | | |
+
+## When
+
+The moments the scenarios wait for. Each calls the site's function when
+it comes — once, unless `once: false` — and returns a function that stops
+it. While a window is open it waits for it to close, so two never stack.
+
+```ts
+import { getPromoVisitor, whenExitIntent, whenBackButton, shouldShowPromo, openSignup, openPicks } from "@plusguard/promo";
+
+const visitor = getPromoVisitor();
+
+if (visitor.visits === 1 && shouldShowPromo("exit")) {
+    whenExitIntent(() => openSignup({ id: "exit" /* … */ }));
+}
+
+if (visitor.source === "instagram") {
+    whenBackButton(() =>
+        openPicks({ leave: { label: "Leave anyway", onClick: () => history.back() } /* … */ }),
+    );
+}
+```
+
+| | When it fires | Options |
+|---|---|---|
+| `whenExitIntent` | on a computer, the pointer leaves the top of the window; on a phone, a quick scroll back up after reading down the page, or a return to the tab after a while away | `after` seconds on the page first (`3`), `away` seconds for the return (`5`; `0` for none), `once` |
+| `whenIdle` | no touch, key, pointer or scroll for a while, the page in view | `seconds` (`30`), `once` |
+| `whenScrolled` | the page read down to a share of it — again only after going back above it | `percent` (`50`), `once` |
+| `whenTimeOnPage` | a while on the page, counted while it is in view | `seconds` (`10`) |
+| `whenBackButton` | the back button — see below | |
+
+- **The back button.** Browsers skip a history entry a page added before
+  the visitor touched it, so `whenBackButton` adds one after the first tap
+  or key; back lands on the page again and calls the function. To leave
+  after all, the site calls `history.back()`. The router's own state is
+  kept in the entry — Next.js and the like go on working.
+- **Who the visitor is:** `getPromoVisitor()` gives `{ visits, pages,
+  first, source?, medium?, campaign?, referrer?, device }` — visits in this
+  browser, pages in this visit, the `utm_` words and the site it came
+  from on the visit's first page, `"ios"`, `"android"` or `"computer"`.
+  The first call on a page counts the page: call it on every page.
+  Kept under `pg-promo-visitor`; `forgetPromo()` forgets it.
+- **What the site knows** — something added to the cart, a wrong coupon,
+  a favourite, an order — it tells itself: those are its own events.
 
 ## The tab's title
 
@@ -756,7 +813,7 @@ bar carries `data-pg-promo-goal` (`inline`, `top`, `bottom`),
 `data-pg-promo-reached`. The
 wheel's logo, the sign-up's and the announcement's pictures, the
 products' pictures and the QR sit in a `pg-imageGroup` box. The top bar
-carries `data-pg-promo-bar` (`flow`, `sticky`); the app window
+carries `data-pg-promo-bar` (`flow`, `sticky`, `fixed`); the app window
 `data-pg-promo-device` (`phone`, `computer`).
 
 ## Examples
@@ -765,8 +822,10 @@ carries `data-pg-promo-bar` (`flow`, `sticky`); the app window
 double-clicking; the package comes from jsDelivr. All twelve formats with
 every setting — the cart goal bar with a small cart to fill — the tab's
 title and the frequency rules to try, and the table of scenarios, Turkish
-and English, with a button for each format. The windows speak Turkish or
-English.
+and English, with a button for each format; each trigger to set and see
+fire, opening its scenario's format. The windows speak Turkish or
+English. The announcement's photo is from [Unsplash](https://unsplash.com),
+free to use under the Unsplash License.
 
 [`examples/react/Example.tsx`](examples/react/Example.tsx) — the same
 page in React.

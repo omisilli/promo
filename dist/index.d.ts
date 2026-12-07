@@ -1,4 +1,4 @@
-export declare const VERSION = "0.7.0";
+export declare const VERSION = "0.8.0";
 export type PromoField = {
     /** The key in the values `spin` and `submit` receive. */
     name: string;
@@ -245,6 +245,12 @@ export type NoticeOptions = {
     /** A picture across the top. */
     image?: string;
     imageAlt?: string;
+    /**
+     * The picture's shape: a ratio such as "4 / 5", or "auto" for the
+     * picture's own. Default a band, "16 / 10". A tall or square one
+     * stands beside the words in a modal.
+     */
+    imageRatio?: string;
     /** Fog over the picture, to wipe off with a finger: these words on it. */
     wipe?: string;
     /** A code for everyone, to copy. */
@@ -280,8 +286,12 @@ export type BarOptions = {
     minutes?: number;
     /** Where: the start of this element. Default the top of <body>, in the page's flow. */
     target?: Element;
-    /** Stays at the top as the page scrolls. */
-    sticky?: boolean;
+    /**
+     * "flow": at the start of the page, scrolled away with it · "sticky":
+     * the same, but it stays at the top as the page scrolls · "fixed": over
+     * the top of the page from the start. Default "flow".
+     */
+    place?: "flow" | "sticky" | "fixed";
     /** A × to take it away. Default true. */
     closable?: boolean;
     id?: string;
@@ -463,4 +473,60 @@ export declare function openApp(options: AppOptions): PromoHandle;
 export declare function showAwayTitle(options: AwayOptions): {
     remove: () => void;
 };
+export type TriggerOptions = {
+    /** Fires once, then stops. Default true. */
+    once?: boolean;
+};
+export type ExitOptions = TriggerOptions & {
+    /** Seconds on the page before it may fire. Default 3. */
+    after?: number;
+    /** On a phone: back to the tab after this many seconds away. 0 for never. Default 5. */
+    away?: number;
+};
+/**
+ * About to leave: on a computer the pointer heads out of the top of the
+ * window; on a phone a quick scroll back up, or a return to the tab after
+ * a while away. Returns a function that stops it.
+ */
+export declare function whenExitIntent(cb: () => void, options?: ExitOptions): () => void;
+/** After `seconds` with no touch, key, pointer or scroll — the page in view. Default 30. */
+export declare function whenIdle(cb: () => void, options?: TriggerOptions & {
+    seconds?: number;
+}): () => void;
+/** After `seconds` on the page, counted while it is in view. Default 10. */
+export declare function whenTimeOnPage(cb: () => void, options?: {
+    seconds?: number;
+}): () => void;
+/** Once the visitor has scrolled `percent` of the page. Default 50. */
+export declare function whenScrolled(cb: () => void, options?: TriggerOptions & {
+    percent?: number;
+}): () => void;
+/**
+ * The back button: an entry is added to the history after the visitor's
+ * first tap or key — browsers skip one added before — and pressing back
+ * lands on the page again, calling `cb`. To leave after all, the site
+ * calls `history.back()`. Once.
+ */
+export declare function whenBackButton(cb: () => void): () => void;
+export type PromoVisitor = {
+    /** Visits to the store in this browser, this one too. */
+    visits: number;
+    /** Pages seen in this visit, this one too. */
+    pages: number;
+    /** When the first visit was. */
+    first: number;
+    /** From the first page of this visit: `utm_source`, `utm_medium`, `utm_campaign`. */
+    source?: string;
+    medium?: string;
+    campaign?: string;
+    /** The site it came from, when not this one. */
+    referrer?: string;
+    device: "ios" | "android" | "computer";
+};
+/**
+ * Who the visitor is, for the scenarios: a first visit or a return, how
+ * many pages so far, where from, which device. The first call on a page
+ * counts the page — call it on every page.
+ */
+export declare function getPromoVisitor(): PromoVisitor;
 export {};

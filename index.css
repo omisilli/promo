@@ -1741,7 +1741,8 @@ dialog.pg-promo-notice[data-pg-promo-shape="modal"][data-pg-promo-image] .pg-pro
     display: flex;
     flex-direction: column;
     width: calc(100% + 5rem);
-    aspect-ratio: 16 / 10;
+    aspect-ratio: var(--pg-promo-notice-ratio, 16 / 10);
+    max-height: min(36rem, 60dvh);
     margin: 0 -2.5rem;
     overflow: hidden;
     background: var(--pg-promo-code-bg, #e4e4e7);
@@ -1749,7 +1750,8 @@ dialog.pg-promo-notice[data-pg-promo-shape="modal"][data-pg-promo-image] .pg-pro
 dialog.pg-promo-notice[data-pg-promo-shape="sheet"] .pg-promo-notice-image {
     width: calc(100% + 3rem);
     margin: 0 -1.5rem;
-    aspect-ratio: 16 / 9;
+    aspect-ratio: var(--pg-promo-notice-ratio, 16 / 9);
+    max-height: 50dvh;
 }
 .pg-promo-notice-image img {
     display: block;
@@ -1818,6 +1820,14 @@ dialog.pg-promo-notice[data-pg-promo-shape="sheet"] .pg-promo-notice-image {
     position: sticky;
     top: 0;
 }
+/* Fixed over the top of the page, whatever is scrolled. */
+.pg-promo-bar[data-pg-promo-bar="fixed"] {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    box-shadow: 0 0.25rem 1rem rgb(0 0 0 / 0.12);
+}
 /* Leaving: folds up, so the page moves up under it. */
 .pg-promo-bar[data-pg-promo-leaving] {
     min-height: 0;
@@ -1838,9 +1848,14 @@ dialog.pg-promo-notice[data-pg-promo-shape="sheet"] .pg-promo-notice-image {
     gap: 0.5rem 0.75rem;
     min-width: 0;
 }
+/* Every message in the same place, so the bar is as tall as the tallest
+   and stays so as they turn. */
 .pg-promo-bar-track {
     display: grid;
     min-width: 0;
+}
+.pg-promo-bar-track > * {
+    grid-area: 1 / 1;
 }
 .pg-promo-bar-message {
     display: flex;
@@ -1852,12 +1867,15 @@ dialog.pg-promo-notice[data-pg-promo-shape="sheet"] .pg-promo-notice-image {
     padding: 0.5rem 0;
     color: inherit;
     font-weight: 600;
-    animation: pg-promo-bar-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .pg-promo-bar-message[hidden] {
-    display: none;
+    display: flex;
+    visibility: hidden;
 }
-.pg-promo-bar[data-pg-promo-from="start"] .pg-promo-bar-message {
+.pg-promo-bar-message[data-pg-promo-current] {
+    animation: pg-promo-bar-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.pg-promo-bar[data-pg-promo-from="start"] .pg-promo-bar-message[data-pg-promo-current] {
     animation-name: pg-promo-bar-back;
 }
 @keyframes pg-promo-bar-in {
@@ -2058,4 +2076,25 @@ dialog.pg-promo-app[data-pg-promo-shape="modal"] .pg-promo-panel {
     .pg-promo-app-store:hover {
         border-color: currentColor;
     }
+}
+
+/* A tall or square picture, in a modal: beside the words, as tall as the
+   window, in its own shape. */
+dialog.pg-promo-notice[data-pg-promo-shape="modal"][data-pg-promo-tall] {
+    width: min(56rem, calc(100% - 2rem));
+}
+dialog.pg-promo-notice[data-pg-promo-shape="modal"][data-pg-promo-tall] .pg-promo-panel {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 2.5rem;
+    padding: 0 2.5rem 0 0;
+}
+dialog.pg-promo-notice[data-pg-promo-shape="modal"][data-pg-promo-tall] .pg-promo-notice-image {
+    width: auto;
+    height: min(36rem, calc(100dvh - 2rem));
+    max-height: none;
+    margin: 0;
+}
+dialog.pg-promo-notice[data-pg-promo-shape="modal"][data-pg-promo-tall] .pg-promo-body {
+    padding-block: 3rem 2.5rem;
 }

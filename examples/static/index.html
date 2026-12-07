@@ -6,7 +6,7 @@
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>promo — example</title>
-        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/promo@0.7.0/index.css" />
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/promo@0.8.0/index.css" />
         <script>
             // Light or dark before the first paint: the switch's choice — one for
             // every example — or the system's.
@@ -333,7 +333,7 @@
 
             <section>
                 <h2>Biçimler · Formats</h2>
-                <p>Twelve, each with its settings — and, after them, two helpers: the tab's title, and how often.</p>
+                <p>Twelve, each with its settings — and, after them, three helpers: when to show, the tab's title, and how often.</p>
             </section>
 
             <article class="card">
@@ -837,10 +837,24 @@ openGifts({
                     </div>
                     <div class="setting">
                         <span>Görsel · A picture</span>
-                        <div class="choice" role="group" aria-label="A picture" data-set="nImage">
+                        <div class="choice" role="group" aria-label="A picture" data-set="nPicture">
+                            <button type="button" data-value="drawing">A drawing</button>
+                            <button type="button" data-value="photo">A photo</button>
+                            <button type="button" data-value="none">None</button>
+                        </div>
+                    </div>
+                    <div class="setting">
+                        <span>Oran · Shape</span>
+                        <div class="choice" role="group" aria-label="Shape" data-set="nRatio">
+                            <button type="button" data-value="band">A band, 16:10</button>
+                            <button type="button" data-value="own">Its own</button>
+                        </div>
+                    </div>
+                    <div class="setting">
+                        <span>Buğu · Fog</span>
+                        <div class="choice" role="group" aria-label="Fog" data-set="nFog">
                             <button type="button" data-value="clear">Clear</button>
                             <button type="button" data-value="fog">Fogged, to wipe</button>
-                            <button type="button" data-value="none">None</button>
                         </div>
                     </div>
                     <div class="setting">
@@ -855,13 +869,15 @@ openGifts({
                     <button type="button" class="button" data-show="notice">Show the announcement</button>
                 </div>
                 <p class="note">
-                    Half wiped, the fog goes by itself; it only hides the picture, so the words and the code are there
+                    "Its own" gives the box the picture's shape — a 4:5 photo stays 4:5 — up to most of the screen;
+                    a band crops it to 16:10. Half wiped, the fog goes by itself; it only hides the picture, so the words and the code are there
                     for everyone from the start. A link button leaves the window open behind it, for the way back.
                 </p>
                 <pre><code>import { openNotice } from "@plusguard/promo";
 
 openNotice({
     image: "/promo/summer.jpg",
+    imageRatio: "auto", // its own shape; or "4 / 5" — default a 16:10 band
     wipe: "Wipe to see", // the picture fogged
     offer: "Up to 40% off",
     title: "The summer collection is here",
@@ -884,6 +900,7 @@ openNotice({
                         <div class="choice" role="group" aria-label="Place" data-set="rPlace">
                             <button type="button" data-value="flow">In the flow</button>
                             <button type="button" data-value="sticky">Stays at the top</button>
+                            <button type="button" data-value="fixed">Fixed over the page</button>
                         </div>
                     </div>
                     <div class="setting">
@@ -913,7 +930,7 @@ openNotice({
 
 showBar({
     id: "top-bar",
-    sticky: true,
+    place: "fixed",
     until: "2026-11-30T23:59:59+03:00",
     messages: [
         { text: "Free shipping over ₺1,000", href: "/shipping" },
@@ -969,8 +986,47 @@ openApp({
 
             <section>
                 <h2>Yardımcılar · Helpers</h2>
-                <p>Not formats of their own: a word in the tab's title, and how often each format may show.</p>
+                <p>Not formats of their own: when a format shows, a word in the tab's title, and how often each may show.</p>
             </section>
+
+            <article class="card">
+                <div>
+                    <h3>Tetikleyiciler · Triggers</h3>
+                    <p>
+                        The moments the scenarios wait for: about to leave, idle, half the page read, a while on the
+                        page, the back button — and who the visitor is. Each calls the site's function once; the
+                        site opens what suits it.
+                    </p>
+                </div>
+                <div class="settings">
+                    <div class="setting">
+                        <span>Tetik · Trigger</span>
+                        <div class="choice" role="group" aria-label="Trigger" data-set="eWhen">
+                            <button type="button" data-value="exit">About to leave</button>
+                            <button type="button" data-value="idle">Idle, 10 s</button>
+                            <button type="button" data-value="scroll">Half the page</button>
+                            <button type="button" data-value="time">10 s on the page</button>
+                            <button type="button" data-value="back">The back button</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="actions">
+                    <button type="button" class="button" data-trigger-arm>Set it</button>
+                    <button type="button" class="button secondary" data-trigger-stop>Stop it</button>
+                </div>
+                <p class="note" data-trigger-status>Not set.</p>
+                <p class="note" data-visitor></p>
+                <pre><code>import { whenExitIntent, whenBackButton, getPromoVisitor, shouldShowPromo, openSignup, openPicks } from "@plusguard/promo";
+
+const visitor = getPromoVisitor(); // { visits, pages, source, device, … }
+
+if (visitor.visits === 1 &amp;&amp; shouldShowPromo("exit")) {
+    whenExitIntent(() => openSignup({ id: "exit", /* … */ }));
+}
+if (visitor.source === "instagram") {
+    whenBackButton(() => openPicks({ leave: { label: "Leave anyway", onClick: () => history.back() } /* … */ }));
+}</code></pre>
+            </article>
 
             <article class="card">
                 <div>
@@ -1082,7 +1138,7 @@ promoOrdered();</code></pre>
         </main>
 
         <script type="module">
-            import { openWheel, openSignup, openScratch, openGifts, openNotice, openPicks, openApp, showTab, showCorner, showCartGoal, showCountdown, showBar, showAwayTitle, shouldShowPromo, getPromoSeen, promoOrdered, forgetPromo } from "https://cdn.jsdelivr.net/npm/@plusguard/promo@0.7.0/dist/index.js";
+            import { openWheel, openSignup, openScratch, openGifts, openNotice, openPicks, openApp, showTab, showCorner, showCartGoal, showCountdown, showBar, showAwayTitle, shouldShowPromo, getPromoSeen, promoOrdered, forgetPromo, whenExitIntent, whenIdle, whenScrolled, whenTimeOnPage, whenBackButton, getPromoVisitor } from "https://cdn.jsdelivr.net/npm/@plusguard/promo@0.8.0/dist/index.js";
 
             // --- What the windows say, in both languages. ---
             const FORMATS = {
@@ -1323,7 +1379,7 @@ promoOrdered();</code></pre>
 
             // --- Settings: kept in this browser. ---
             const KEY = "pg-example-promo";
-            const defaults = { lang: "tr", layout: "side", asks: "phone", logo: "logo", sLayout: "modal", sAsks: "email", sImage: "image", xLayout: "modal", xTiles: "one", xAsks: "email", tSide: "right", tOpens: "signup", tAfter: "tab", cCorner: "bottom-left", cKind: "returning", cAfter: "tab", gPlace: "cart", gSteps: "tiers", pLayout: "modal", pKind: "back", pAdd: "add", dPlace: "inline", dEnds: "date", dWith: "code", bLayout: "modal", bBoxes: "3", bAsks: "email", nLayout: "modal", nImage: "fog", nWith: "code", rPlace: "sticky", rMessages: "three", rClock: "tonight", aLayout: "modal", aDevice: "auto", wWords: "two", wIcon: "gift", fVisit: "1", fClose: "1", fOrder: "never" };
+            const defaults = { lang: "tr", layout: "side", asks: "phone", logo: "logo", sLayout: "modal", sAsks: "email", sImage: "image", xLayout: "modal", xTiles: "one", xAsks: "email", tSide: "right", tOpens: "signup", tAfter: "tab", cCorner: "bottom-left", cKind: "returning", cAfter: "tab", gPlace: "cart", gSteps: "tiers", pLayout: "modal", pKind: "back", pAdd: "add", dPlace: "inline", dEnds: "date", dWith: "code", bLayout: "modal", bBoxes: "3", bAsks: "email", nLayout: "modal", nPicture: "photo", nRatio: "own", nFog: "fog", nWith: "code", rPlace: "fixed", rMessages: "three", rClock: "tonight", aLayout: "modal", aDevice: "auto", wWords: "two", wIcon: "gift", fVisit: "1", fClose: "1", fOrder: "never", eWhen: "exit" };
             let s = { ...defaults };
             try {
                 s = { ...defaults, ...JSON.parse(localStorage.getItem(KEY) || "{}") };
@@ -1747,14 +1803,18 @@ promoOrdered();</code></pre>
                 },
             };
             const WIPE = ["Görmek için sil", "Wipe to see"];
+            // A photo kept with the example, 4:5 — from Unsplash, as the stories example's.
+            const PHOTO = "./media/sea.jpg";
             function showNotice(kind, extra = {}) {
                 const n = NOTICES[kind];
                 const [offer, title, text, action] = n[s.lang];
                 const withCode = s.nWith === "code" && n.code;
                 openNotice({
                     layout: s.nLayout,
-                    image: s.nImage === "none" ? undefined : BANNER,
-                    wipe: s.nImage === "fog" ? WIPE[s.lang === "tr" ? 0 : 1] : undefined,
+                    image: s.nPicture === "none" ? undefined : s.nPicture === "photo" ? PHOTO : BANNER,
+                    imageAlt: s.nPicture === "photo" ? (s.lang === "tr" ? "Yukarıdan dalgalar" : "Waves from above") : undefined,
+                    imageRatio: s.nRatio === "own" ? "auto" : undefined,
+                    wipe: s.nFog === "fog" ? WIPE[s.lang === "tr" ? 0 : 1] : undefined,
                     offer: offer ?? undefined,
                     title,
                     text,
@@ -1777,7 +1837,7 @@ promoOrdered();</code></pre>
                 tonight.setHours(23, 59, 59, 999);
                 bar = showBar({
                     id: "example-bar",
-                    sticky: s.rPlace === "sticky",
+                    place: s.rPlace,
                     messages: s.rMessages === "three" ? m : [m[0]],
                     until: s.rClock === "tonight" ? tonight : undefined,
                     labels: TEXT[s.lang].labels,
@@ -1811,6 +1871,42 @@ promoOrdered();</code></pre>
                     labels: TEXT[s.lang].labels,
                 });
             }
+
+            // Triggers: each waits for its moment, then opens its scenario's format.
+            const SC = (id) => SCENARIOS.find((sc) => sc.id === id);
+            const WHEN = {
+                exit: [whenExitIntent, () => showSignup(SC("exit")), "Move the pointer out of the top of the window — on a phone, read down the page and flick back up, or leave the tab for 5 s."],
+                idle: [(cb) => whenIdle(cb, { seconds: 10 }), () => cornerCard(SC("idle")), "Touch nothing for 10 seconds."],
+                scroll: [(cb) => whenScrolled(cb, { percent: 50 }), () => showSignup(SC("first")), "Scroll past half of the page."],
+                time: [(cb) => whenTimeOnPage(cb, { seconds: 10 }), () => showWheel(SC("first")), "Stay 10 seconds on the page, in view."],
+                back: [whenBackButton, () => showPicks("back"), "Tap the page once, then press the browser's back button."],
+            };
+            const triggerStatus = document.querySelector("[data-trigger-status]");
+            let stopTrigger = null;
+            document.querySelector("[data-trigger-arm]").addEventListener("click", () => {
+                stopTrigger?.();
+                const [when, open, how] = WHEN[s.eWhen];
+                const name = document.querySelector(`[data-set="eWhen"] [data-value="${s.eWhen}"]`).textContent;
+                triggerStatus.textContent = "Waiting. " + how;
+                stopTrigger = when(() => {
+                    triggerStatus.textContent = `Fired: ${name}, at ${new Date().toLocaleTimeString()}.`;
+                    stopTrigger = null;
+                    open();
+                });
+            });
+            document.querySelector("[data-trigger-stop]").addEventListener("click", () => {
+                stopTrigger?.();
+                stopTrigger = null;
+                triggerStatus.textContent = "Not set.";
+            });
+
+            // Who the visitor is: this page counts.
+            function paintVisitor() {
+                const v = getPromoVisitor();
+                document.querySelector("[data-visitor]").textContent =
+                    `This visitor: visit ${v.visits} · page ${v.pages} of this visit · from ${v.source ?? v.referrer ?? "no link"} · ${v.device}.`;
+            }
+            paintVisitor();
 
             // The tab's title while the visitor is elsewhere.
             const AWAY = {
@@ -1878,7 +1974,14 @@ promoOrdered();</code></pre>
                 paintLimit("An order is placed.");
             });
             // After Start over has forgotten it all.
-            document.querySelectorAll("[data-forget]").forEach((b) => b.addEventListener("click", () => setTimeout(() => paintLimit())));
+            document.querySelectorAll("[data-forget]").forEach((b) =>
+                b.addEventListener("click", () =>
+                    setTimeout(() => {
+                        paintLimit();
+                        paintVisitor();
+                    }),
+                ),
+            );
             paintLimit();
 
             // --- The table. ---

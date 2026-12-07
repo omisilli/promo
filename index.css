@@ -1561,6 +1561,13 @@ dialog.pg-promo-app[data-pg-promo-shape="sheet"] .pg-promo-panel {
     grid-template-columns: minmax(0, 1fr);
     justify-items: stretch;
 }
+/* A sheet that starts with its words, no picture over them: room on both
+   sides of the first line, so a long one stays centred and clear of the ×. */
+dialog.pg-promo[data-pg-promo-shape="sheet"]:not([data-pg-promo-image], .pg-promo-notice, .pg-promo-app)
+    .pg-promo-body
+    > :is(.pg-promo-title, .pg-promo-offer):first-child {
+    padding-inline: 2.5rem;
+}
 /* Room for the × above the words, with no picture there. */
 dialog.pg-promo-app[data-pg-promo-shape="sheet"] .pg-promo-panel,
 dialog.pg-promo-notice[data-pg-promo-shape="sheet"]:not([data-pg-promo-image]) .pg-promo-panel {

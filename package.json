@@ -1,7 +1,7 @@
 {
     "name": "@plusguard/promo",
-    "version": "0.9.0",
-    "description": "Campaign formats for a store — a wheel, scratch cards, sign-up codes, exit and back-button offers, corner cards and side tabs — with a table of when to show each.",
+    "version": "0.9.1",
+    "description": "Campaign formats for a store — a wheel, scratch cards, gift boxes, memory cards, sign-up codes, exit and back-button offers, corner cards, side tabs, a cart goal bar, a countdown, a top bar, an announcement and an app window with a QR — with a table of when to show each.",
     "type": "module",
     "main": "./dist/index.js",
     "types": "./dist/index.d.ts",

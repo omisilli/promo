@@ -32,7 +32,7 @@
  * `pg-promo`): opened again, it shows the code it gave, not a second try.
  */
 
-export const VERSION = "0.9.0";
+export const VERSION = "0.9.1";
 
 export type PromoField = {
     /** The key in the values `spin` and `submit` receive. */

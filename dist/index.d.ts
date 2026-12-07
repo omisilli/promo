@@ -1,4 +1,4 @@
-export declare const VERSION = "0.9.0";
+export declare const VERSION = "0.9.1";
 export type PromoField = {
     /** The key in the values `spin` and `submit` receive. */
     name: string;

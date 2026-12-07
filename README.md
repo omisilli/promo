@@ -48,9 +48,9 @@ openWheel({
 ### Without a build step
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/promo@0.9.0/index.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/promo@0.9.1/index.css" />
 <script type="module">
-    import { openWheel, openSignup, openScratch, openPicks, showTab, showCorner, showCartGoal, showCountdown } from "https://cdn.jsdelivr.net/npm/@plusguard/promo@0.9.0/dist/index.js";
+    import { openWheel, openSignup, openScratch, openPicks, showTab, showCorner, showCartGoal, showCountdown } from "https://cdn.jsdelivr.net/npm/@plusguard/promo@0.9.1/dist/index.js";
     openWheel({ /* … */ });
 </script>
 ```
@@ -87,6 +87,25 @@ each format that is ready.
 
 Every scenario needs a limit too: how often in a visit, how many days
 after a close, never again after an order.
+
+### Left to the site's server
+
+The package draws the windows and plays the games; what has to be kept
+or trusted stays on the site's server, behind `spin`, `submit`,
+`scratch`, `open` and `claim`:
+
+- **The prize** — which slice, which card, what is in the box — and
+  **one game per visitor**: the browser's memory (`id`) only spares an
+  honest visitor a second try.
+- **The codes:** single-use codes from a pool, one per e-mail or phone,
+  and their limits — the lowest cart, the end date.
+- **The consent record:** for each box ticked, the words shown, the time
+  and the IP — what KVKK and GDPR ask to be kept. The package sends the
+  ticks with the form's values.
+- **Who sees what:** the page type, the product, the category, the
+  source of the visit. The site picks the moment and the format; the
+  helpers under [When](#when) and [How often](#how-often) give it the
+  signals.
 
 ## The wheel
 

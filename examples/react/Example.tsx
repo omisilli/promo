@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { forgetPromo, openScratch, openSignup, openWheel, showTab, type PromoHandle, type PromoResult, type TabHandle } from "@plusguard/promo";
+import { forgetPromo, openScratch, openSignup, openWheel, showCorner, showTab, type PromoHandle, type PromoResult, type TabHandle } from "@plusguard/promo";
 import "@plusguard/promo/index.css";
 
 /*
@@ -28,6 +28,9 @@ type Settings = {
     tSide: "right" | "left";
     tOpens: "signup" | "wheel" | "scratch";
     tAfter: "tab" | "none";
+    cCorner: "bottom-left" | "bottom-right";
+    cKind: "returning" | "product" | "checkout";
+    cAfter: "tab" | "none";
 };
 
 // --- What the windows say, in both languages. ---
@@ -37,7 +40,7 @@ const FORMATS: Record<string, { tr: string; en: string; ready?: boolean }> = {
     gift: { tr: "Hediye kutusu", en: "Gift boxes" },
     signup: { tr: "Form karşılığı kod", en: "Sign-up code", ready: true },
     products: { tr: "Kupon + ürünler", en: "Coupon + products" },
-    corner: { tr: "Köşe kartı", en: "Corner card" },
+    corner: { tr: "Köşe kartı", en: "Corner card", ready: true },
     tab: { tr: "Kenar sekmesi", en: "Side tab", ready: true },
     countdown: { tr: "Geri sayım", en: "Countdown" },
     bar: { tr: "Üst şerit", en: "Top bar" },
@@ -57,6 +60,10 @@ type Scenario = {
     /** The scratch card's title and text: Turkish, English. */
     scratch?: [[string, string], [string, string]];
     tiles?: number;
+    /** The corner card: badge, title, text — Turkish, English; what it shows. */
+    corner?: [[string, string, string], [string, string, string]];
+    cornerKind?: "code" | "dress" | "belt" | "trust";
+    cornerCode?: string;
     layout?: Settings["layout"];
 };
 
@@ -72,6 +79,9 @@ const SCENARIOS: Scenario[] = [
     },
     {
         id: "returning",
+        corner: [["Tekrar hoş geldin", "Seçtiklerin seni bekliyor", "Kaldığın yerden devam et — bu kod bugün kargoyu bedava yapar."], ["Welcome back", "Your picks are waiting", "Pick up where you left off — this code makes shipping free today."]],
+        cornerKind: "code",
+        cornerCode: "TEKRAR",
         tr: ["Geri dönen ziyaretçi", "Daha önce gelmiş, henüz kod almamış."],
         en: ["Returning visitor", "Has been here before, and has no code yet."],
         formats: ["wheel", "corner"],
@@ -88,6 +98,8 @@ const SCENARIOS: Scenario[] = [
     },
     {
         id: "added",
+        corner: [["Bununla iyi gider", "Deri Kemer", "Elbisenle birlikte %15 indirimli."], ["Goes well with it", "Leather belt", "15% off with your dress."]],
+        cornerKind: "belt",
         tr: ["Sepete ekleme", "Ürün sepete eklendiği an; sepet çekmecesi açılırken ya da hemen ardından."],
         en: ["Added to cart", "The moment an item goes in the cart; as the cart drawer opens, or just after."],
         formats: ["shipping", "products", "corner"],
@@ -101,12 +113,17 @@ const SCENARIOS: Scenario[] = [
     },
     {
         id: "checkout",
+        corner: [["Güvenle alışveriş", "Kargo bedava · 14 gün iade", "Ödemen 256-bit SSL ile korunuyor; bir sorun olursa iade bizden."], ["Shop with peace of mind", "Free shipping · 14-day returns", "Your payment is protected with 256-bit SSL; if anything is wrong, returns are on us."]],
+        cornerKind: "trust",
         tr: ["Ödeme sayfasından çıkış", "Ödeme adımında ayrılmak üzere — burada indirimden çok güven işe yarar: kargo, iade, güvenli ödeme."],
         en: ["Leaving the checkout", "About to leave the payment step — trust works better than a discount here: shipping, returns, safe payment."],
         formats: ["notice", "corner"],
     },
     {
         id: "coupon",
+        corner: [["Kod mu arıyorsun?", "Bunu dene", "İlk siparişinde %10 indirim."], ["Looking for a code?", "Try this one", "10% off your first order."]],
+        cornerKind: "code",
+        cornerCode: "HOSGELDIN10",
         tr: ["Kupon kodu arayan", "Ödemede kupon alanına yanlış kod yazıyor ya da alanı açıp boş bırakıyor."],
         en: ["Looking for a coupon", "Types a wrong code in the coupon field at checkout, or opens it and leaves it empty."],
         formats: ["signup", "corner"],
@@ -120,6 +137,8 @@ const SCENARIOS: Scenario[] = [
     },
     {
         id: "product",
+        corner: [["Flaş indirim", "Keten Gömlek Elbise", "Sonraki 2 saat %20 indirimli."], ["Flash sale", "Linen shirt dress", "20% off for the next two hours."]],
+        cornerKind: "dress",
         tr: ["Ürün inceleme", "Aynı ürüne bir süre bakıyor ya da ona tekrar dönüyor."],
         en: ["Looking at a product", "Stays on a product for a while, or comes back to it."],
         formats: ["signup", "corner"],
@@ -140,6 +159,9 @@ const SCENARIOS: Scenario[] = [
     },
     {
         id: "idle",
+        corner: [["Hâlâ burada mısın?", "Sana %5 ayırdık", "Kodu sepette kullan."], ["Still here?", "We kept 5% for you", "Use the code in your cart."]],
+        cornerKind: "code",
+        cornerCode: "BURADA5",
         tr: ["Hareketsizlik", "Bir süredir hiçbir şeye dokunmadı."],
         en: ["Idle", "Has not touched anything for a while."],
         formats: ["wheel", "corner"],
@@ -219,6 +241,7 @@ const TEXT = {
         kvkk: 'Paylaştığım bilgilerin KVKK kapsamında işlenmesine ilişkin <a href="#">Aydınlatma Metni</a>\'ni okudum.',
         etk: "Kampanya ve indirimlerden e-posta, SMS ve WhatsApp ile haberdar olmak istiyorum.",
         decline: "Hayır, indirim istemiyorum",
+        cornerAction: ["Sepete ekle", "Ürüne git"],
         ready: ["Kodun hazır!", "500 TL ve üzeri alışverişlerde geçerli."],
         labels: { close: "Kapat", spin: "Çevir", spinning: "Çark dönüyor…", claim: "Kodumu göster", claiming: "Bir saniye…", start: "Kartımı al", starting: "Bir saniye…", scratch: "Kazımak için sürükle", revealAll: "Hepsini aç", email: "E-posta", copy: "Kopyala", copied: "Kopyalandı", continue: "Alışverişe devam et", error: "Bir sorun oldu, tekrar dener misin?" },
     },
@@ -233,6 +256,7 @@ const TEXT = {
         kvkk: 'I have read the <a href="#">privacy notice</a> on how my details are used.',
         etk: "Send me campaigns and discounts by e-mail, SMS and WhatsApp.",
         decline: "No thanks, I don't want a discount",
+        cornerAction: ["Add to cart", "See the dress"],
         ready: ["Your code is ready!", "On orders of ₺500 and more."],
         labels: {},
     },
@@ -252,6 +276,12 @@ const GIFT =
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd8a8"/><stop offset="1" stop-color="#f76707"/></linearGradient></defs><rect width="400" height="500" fill="url(#g)"/><circle cx="330" cy="80" r="80" fill="#fff" opacity=".18"/><circle cx="50" cy="440" r="120" fill="#fff" opacity=".12"/><g transform="translate(110 170)"><rect x="0" y="70" width="180" height="140" rx="12" fill="#fff"/><rect x="-12" y="34" width="204" height="48" rx="12" fill="#fff4e6"/><rect x="80" y="34" width="20" height="176" fill="#e8590c"/><path d="M90 34C70-10 22-4 38 22C52 42 80 36 90 34C100 36 128 42 142 22C158-4 110-10 90 34Z" fill="#e8590c"/></g></svg>',
     );
 
+// Pictures for the corner card's products, drawn here.
+const PICTURES = {
+    dress: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="#efe9e1"/><path d="M48 22h24l4 14-6 6 14 56H36l14-56-6-6z" fill="#7a7a72"/></svg>',
+    belt: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="#efe9e1"/><rect x="14" y="52" width="92" height="16" rx="3" fill="#6b5a4a"/><rect x="30" y="47" width="22" height="26" rx="3" fill="none" stroke="#c9a86a" stroke-width="5"/></svg>',
+};
+
 const TAB = { wheel: ["Çarkı çevir", "Spin the wheel"], scratch: ["Kartını kazı", "Scratch your card"] };
 
 // --- The site's server, played here: a prize by weight, a code. ---
@@ -263,7 +293,7 @@ const code = () => Array.from({ length: 9 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ2345
 
 // --- Settings: kept in this browser. ---
 const KEY = "pg-example-promo";
-const DEFAULTS: Settings = { lang: "tr", layout: "side", asks: "phone", logo: "logo", sLayout: "modal", sAsks: "email", sImage: "image", xLayout: "modal", xTiles: "one", xAsks: "email", tSide: "right", tOpens: "signup", tAfter: "tab" };
+const DEFAULTS: Settings = { lang: "tr", layout: "side", asks: "phone", logo: "logo", sLayout: "modal", sAsks: "email", sImage: "image", xLayout: "modal", xTiles: "one", xAsks: "email", tSide: "right", tOpens: "signup", tAfter: "tab", cCorner: "bottom-left", cKind: "returning", cAfter: "tab" };
 
 function Choice<K extends keyof Settings>({ label, name, options, s, set }: { label: string; name: K; options: [Settings[K], string][]; s: Settings; set: (s: Settings) => void }) {
     return (
@@ -284,6 +314,7 @@ export default function PromoExample() {
     const [s, setS] = useState<Settings>(DEFAULTS);
     const open = useRef<PromoHandle | null>(null);
     const tab = useRef<TabHandle | null>(null);
+    const corner = useRef<TabHandle | null>(null);
 
     useEffect(() => {
         try {
@@ -293,6 +324,7 @@ export default function PromoExample() {
         return () => {
             open.current?.close();
             tab.current?.remove();
+            corner.current?.remove();
         };
     }, []);
 
@@ -412,7 +444,27 @@ export default function PromoExample() {
         });
     }
 
-    const show: Record<string, (sc: Scenario) => void> = { wheel: showWheel, signup: showSignup, scratch: showScratch, tab: (sc) => leaveTab(sc.signup ? "signup" : "wheel", sc) };
+    const show: Record<string, (sc: Scenario) => void> = { wheel: showWheel, signup: showSignup, scratch: showScratch, tab: (sc) => leaveTab(sc.signup ? "signup" : "wheel", sc), corner: cornerCard };
+
+    // The corner card: a code, a product, or a word of trust.
+    function cornerCard(scenario: Scenario) {
+        const t = TEXT[s.lang];
+        const [badge, title, text] = scenario.corner![s.lang === "tr" ? 0 : 1];
+        const kind = scenario.cornerKind;
+        const product = kind === "dress" || kind === "belt";
+        corner.current = showCorner({
+            id: "example-corner",
+            corner: s.cCorner,
+            badge,
+            title,
+            text,
+            code: scenario.cornerCode,
+            image: product ? "data:image/svg+xml," + encodeURIComponent(PICTURES[kind]) : undefined,
+            action: product ? { label: t.cornerAction[kind === "belt" ? 0 : 1], href: "#" } : undefined,
+            tab: s.cAfter === "tab" ? badge : undefined,
+            labels: t.labels,
+        });
+    }
 
     // The side tab: the offer, or a word for the window it opens.
     function leaveTab(kind: "wheel" | "signup" | "scratch", scenario: Scenario) {
@@ -441,7 +493,7 @@ export default function PromoExample() {
 
             <section>
                 <h2>Formats</h2>
-                <p>Four are here; the rest come one by one.</p>
+                <p>Five are here; the rest come one by one.</p>
             </section>
 
             <article className="card">
@@ -508,7 +560,7 @@ export default function PromoExample() {
                 </div>
                 <div className="actions">
                     <button type="button" className="button" onClick={() => showScratch(SCENARIOS[0])}>
-                        Show the card
+                        Show the scratch card
                     </button>
                     <button type="button" className="button secondary" onClick={() => forgetPromo()}>
                         Start over
@@ -542,6 +594,27 @@ export default function PromoExample() {
                 <p className="note">
                     Pressed, the tab opens its window and goes; its × takes it away. One tab at a time here — a new one takes the old one's place.
                 </p>
+            </article>
+
+            <article className="card">
+                <div>
+                    <h3>The corner card</h3>
+                    <p>A small card in a corner — an offer with its code, a product, a word of trust. Not a window: the page stays free under it.</p>
+                </div>
+                <div className="settings">
+                    <Choice label="Corner" name="cCorner" s={s} set={set} options={[["bottom-left", "Bottom left"], ["bottom-right", "Bottom right"]]} />
+                    <Choice label="Shows" name="cKind" s={s} set={set} options={[["returning", "A code"], ["product", "A product"], ["checkout", "A word of trust"]]} />
+                    <Choice label="Closed" name="cAfter" s={s} set={set} options={[["tab", "Folds into a tab"], ["none", "Goes"]]} />
+                </div>
+                <div className="actions">
+                    <button type="button" className="button" onClick={() => cornerCard(SCENARIOS.find((sc) => sc.id === s.cKind)!)}>
+                        Show the corner card
+                    </button>
+                    <button type="button" className="button secondary" onClick={() => corner.current?.remove()}>
+                        Take it away
+                    </button>
+                </div>
+                <p className="note">Folded, the card waits as a side tab on its edge; pressed, it comes back. A narrow screen puts it across the bottom.</p>
             </article>
 
             <section>

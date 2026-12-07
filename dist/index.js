@@ -4,7 +4,7 @@
  * table of when to show each.
  *
  * The formats come one by one. Ready: the wheel, the sign-up code, the
- * scratch card and the side tab.
+ * scratch card, the side tab and the corner card.
  *
  *   openWheel({
  *       segments: [{ id: "p4", label: "%4" }, { id: "tl350", label: "350 TL" }, …],
@@ -29,7 +29,7 @@
  * window with an `id` remembers its result in this browser (localStorage,
  * `pg-promo`): opened again, it shows the code it gave, not a second try.
  */
-export const VERSION = "0.4.0";
+export const VERSION = "0.5.0";
 const LABELS = {
     close: "Close",
     spin: "Spin",
@@ -127,15 +127,19 @@ function consent(c) {
     return label;
 }
 function copyText(text, from) {
+    // Without the clipboard API, or refused it (an http page, an old
+    // browser, a frame without the permission): select it and copy.
+    const select = () => {
+        const range = document.createRange();
+        range.selectNodeContents(from);
+        const selection = getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+        document.execCommand("copy");
+    };
     if (navigator.clipboard?.writeText)
-        return navigator.clipboard.writeText(text);
-    // Without the clipboard API (an http page, an old browser): select and copy.
-    const range = document.createRange();
-    range.selectNodeContents(from);
-    const selection = getSelection();
-    selection?.removeAllRanges();
-    selection?.addRange(range);
-    document.execCommand("copy");
+        return navigator.clipboard.writeText(text).catch(select);
+    select();
     return Promise.resolve();
 }
 function promoWindow(kind, layout, o, L, idle, working) {
@@ -653,4 +657,116 @@ export function showTab(options) {
     const handle = { element: tab, remove };
     tabs.set(id, handle);
     return handle;
+}
+// --- The corner card. ---
+// The card on screen for each id: how to take it away.
+const corners = new Map();
+/**
+ * A small card in a corner of the page — an offer, a product, a word of
+ * trust. Not a window: the page stays free under it.
+ */
+export function showCorner(options) {
+    const L = { ...LABELS, ...options.labels };
+    const id = options.id ?? `corner-${++uid}`;
+    const where = options.corner ?? "bottom-left";
+    const key = `pg-promo-${++uid}`;
+    corners.get(id)?.();
+    tabs.get(id)?.remove();
+    const card = el("aside", "pg-promo-corner");
+    card.setAttribute("data-pg-promo-corner", where);
+    card.setAttribute("aria-labelledby", `${key}-title`);
+    const close = el("button", "pg-promo-corner-close");
+    close.type = "button";
+    close.setAttribute("aria-label", L.close);
+    close.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    card.append(close);
+    if (options.image) {
+        const group = el("div", "pg-imageGroup pg-promo-corner-image");
+        const img = el("img");
+        img.src = options.image;
+        img.alt = options.imageAlt ?? "";
+        group.append(img);
+        card.append(group);
+        card.setAttribute("data-pg-promo-image", "");
+    }
+    const body = el("div", "pg-promo-corner-body");
+    if (options.badge)
+        body.append(el("p", "pg-promo-corner-badge", options.badge));
+    const title = el("h2", "pg-promo-corner-title", options.title);
+    title.id = `${key}-title`;
+    body.append(title);
+    if (options.text)
+        body.append(el("p", "pg-promo-corner-text", options.text));
+    if (options.code) {
+        const row = el("div", "pg-promo-corner-code");
+        const value = el("span", "pg-promo-code-value", options.code);
+        const copy = el("button", "pg-promo-corner-copy", L.copy);
+        copy.type = "button";
+        let timer = 0;
+        copy.addEventListener("click", () => {
+            copyText(options.code, value).then(() => {
+                copy.textContent = L.copied;
+                copy.setAttribute("data-pg-promo-copied", "");
+                clearTimeout(timer);
+                timer = window.setTimeout(() => {
+                    copy.textContent = L.copy;
+                    copy.removeAttribute("data-pg-promo-copied");
+                }, 2000);
+            });
+        });
+        row.append(value, copy);
+        body.append(row);
+    }
+    if (options.action) {
+        const a = options.action;
+        const go = a.href ? el("a", "pg-promo-corner-action", a.label) : el("button", "pg-promo-corner-action", a.label);
+        if (go instanceof HTMLAnchorElement)
+            go.href = a.href;
+        else
+            go.type = "button";
+        if (a.onClick)
+            go.addEventListener("click", a.onClick);
+        body.append(go);
+    }
+    card.append(body);
+    let gone = false;
+    function remove() {
+        if (gone)
+            return;
+        gone = true;
+        if (corners.get(id) === remove)
+            corners.delete(id);
+        card.setAttribute("data-pg-promo-leaving", "");
+        setTimeout(() => card.remove(), reduced() ? 0 : 450);
+    }
+    // Closed by the visitor: gone, or folded into a tab on its side.
+    function dismiss() {
+        remove();
+        options.onClose?.();
+        if (options.tab) {
+            showTab({
+                id,
+                label: options.tab,
+                side: where.endsWith("right") ? "right" : "left",
+                labels: options.labels,
+                onOpen: () => showCorner(options),
+            });
+        }
+    }
+    close.addEventListener("click", dismiss);
+    card.addEventListener("keydown", (e) => {
+        if (e.key === "Escape")
+            dismiss();
+    });
+    document.body.append(card);
+    corners.set(id, remove);
+    // Takes away whatever this id shows now: the card — brought back from
+    // its tab, too — or the tab it folded into.
+    return {
+        element: card,
+        remove: () => {
+            corners.get(id)?.();
+            tabs.get(id)?.remove();
+        },
+    };
 }

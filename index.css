@@ -683,3 +683,212 @@ dialog.pg-promo-signup[data-pg-promo-shape="sheet"] .pg-promo-signup-image {
         scale: 1.1;
     }
 }
+
+/* --- The corner card: small, in a corner, the page free under it; a
+   picture on its left when it has one. --- */
+
+.pg-promo-corner {
+    --pg-promo-corner-gap: var(--pg-promo-corner-inset, 1rem);
+    position: fixed;
+    z-index: var(--pg-promo-z, 2147482000);
+    bottom: var(--pg-promo-corner-gap);
+    left: var(--pg-promo-corner-gap);
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.875rem;
+    align-items: start;
+    width: min(var(--pg-promo-corner-width, 21rem), calc(100% - 2 * var(--pg-promo-corner-gap)));
+    padding: 1rem 1rem 1.125rem;
+    border-radius: var(--pg-promo-corner-radius, 1rem);
+    color: var(--pg-promo-fg, #18181b);
+    background: var(--pg-promo-bg, #f4f4f5);
+    box-shadow:
+        0 0.75rem 2rem rgb(0 0 0 / 0.18),
+        0 0 0 1px rgb(0 0 0 / 0.04);
+    font: inherit;
+    transition:
+        translate 0.45s cubic-bezier(0.2, 0.8, 0.2, 1),
+        opacity 0.3s;
+}
+.pg-promo-corner *,
+.pg-promo-corner *::before,
+.pg-promo-corner *::after {
+    box-sizing: border-box;
+}
+.pg-promo-corner[data-pg-promo-corner$="right"] {
+    left: auto;
+    right: var(--pg-promo-corner-gap);
+}
+.pg-promo-corner[data-pg-promo-corner^="top"] {
+    bottom: auto;
+    top: var(--pg-promo-corner-gap);
+}
+.pg-promo-corner[data-pg-promo-image] {
+    grid-template-columns: auto minmax(0, 1fr);
+}
+
+/* In from below (from above at the top), out the same way. */
+@starting-style {
+    .pg-promo-corner {
+        translate: 0 1.25rem;
+        opacity: 0;
+    }
+    .pg-promo-corner[data-pg-promo-corner^="top"] {
+        translate: 0 -1.25rem;
+    }
+}
+.pg-promo-corner[data-pg-promo-leaving] {
+    translate: 0 1.25rem;
+    opacity: 0;
+}
+.pg-promo-corner[data-pg-promo-corner^="top"][data-pg-promo-leaving] {
+    translate: 0 -1.25rem;
+}
+@media (prefers-reduced-motion: reduce) {
+    .pg-promo-corner,
+    .pg-promo-corner[data-pg-promo-leaving] {
+        translate: none;
+        transition-property: opacity;
+    }
+}
+
+.pg-promo-corner-close {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    display: grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    color: var(--pg-promo-muted, #52525b);
+    background: none;
+    cursor: pointer;
+}
+.pg-promo-corner-close svg {
+    width: 0.95rem;
+    height: 0.95rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+}
+
+/* The picture: its box sized, the image filling it. */
+.pg-promo-corner-image {
+    display: flex;
+    flex-direction: column;
+    width: 5.5rem;
+    height: 5.5rem;
+    aspect-ratio: 1;
+    border-radius: 0.625rem;
+    overflow: hidden;
+    background: var(--pg-promo-code-bg, #e4e4e7);
+}
+.pg-promo-corner-image img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.pg-promo-corner-body {
+    display: grid;
+    gap: 0.375rem;
+    padding-right: 1.5rem;
+}
+.pg-promo-corner-badge {
+    justify-self: start;
+    margin: 0;
+    padding: 0.15rem 0.55rem;
+    border-radius: 999px;
+    color: var(--pg-promo-accent-ink, #fff);
+    background: var(--pg-promo-offer, #d9480f);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+}
+.pg-promo-corner-title {
+    margin: 0;
+    font-size: 1.0625rem;
+    font-weight: 800;
+    line-height: 1.25;
+    text-wrap: balance;
+}
+.pg-promo-corner-text {
+    margin: 0;
+    color: var(--pg-promo-muted, #52525b);
+    font-size: 0.875rem;
+    line-height: 1.45;
+    text-wrap: pretty;
+}
+
+/* The code, on a small ticket, Copy beside it. */
+.pg-promo-corner-code {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-top: 0.375rem;
+    padding: 0.4rem 0.4rem 0.4rem 0.75rem;
+    border: 1.5px dashed var(--pg-promo-code-line, #71717a);
+    border-radius: 0.625rem;
+    background: var(--pg-promo-code-bg, #e4e4e7);
+}
+.pg-promo-corner-code .pg-promo-code-value {
+    font-size: 0.9375rem;
+    letter-spacing: 0.08em;
+}
+
+.pg-promo-corner-copy,
+.pg-promo-corner-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: var(--pg-promo-field-radius, 999px);
+    color: var(--pg-promo-accent-ink, #fff);
+    background: var(--pg-promo-accent, #3f3f46);
+    font: inherit;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+}
+.pg-promo-corner-copy {
+    height: 1.875rem;
+    padding: 0 0.75rem;
+    font-size: 0.8125rem;
+}
+.pg-promo-corner-action {
+    justify-self: start;
+    height: 2.375rem;
+    margin-top: 0.375rem;
+    padding: 0 1.1rem;
+    font-size: 0.875rem;
+}
+
+@media (hover: hover) {
+    .pg-promo-corner-close:hover {
+        color: var(--pg-promo-fg, #18181b);
+        background: var(--pg-promo-code-bg, #e4e4e7);
+    }
+    .pg-promo-corner-copy:hover,
+    .pg-promo-corner-action:hover {
+        filter: brightness(1.15);
+    }
+}
+
+/* On a narrow screen, across the bottom, a little in from the edges. */
+@media (max-width: 40rem) {
+    .pg-promo-corner {
+        --pg-promo-corner-gap: 0.75rem;
+        width: calc(100% - 1.5rem);
+    }
+    .pg-promo-corner-image {
+        width: 4.5rem;
+        height: 4.5rem;
+    }
+}

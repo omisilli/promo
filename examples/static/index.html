@@ -6,7 +6,7 @@
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>promo — example</title>
-        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/promo@0.4.0/index.css" />
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/promo@0.5.0/index.css" />
         <script>
             // Light or dark before the first paint: the switch's choice — one for
             // every example — or the system's.
@@ -272,7 +272,7 @@
 
             <section>
                 <h2>Formats</h2>
-                <p>Four are here; the rest come one by one.</p>
+                <p>Five are here; the rest come one by one.</p>
             </section>
 
             <article class="card">
@@ -414,7 +414,7 @@ openSignup({
                     </div>
                 </div>
                 <div class="actions">
-                    <button type="button" class="button" data-show="scratch">Show the card</button>
+                    <button type="button" class="button" data-show="scratch">Show the scratch card</button>
                     <button type="button" class="button secondary" data-forget>Start over</button>
                 </div>
                 <p class="note">
@@ -482,6 +482,58 @@ openSignup({
 });</code></pre>
             </article>
 
+            <article class="card">
+                <div>
+                    <h3>The corner card</h3>
+                    <p>
+                        A small card in a corner — an offer with its code, a product, a word of trust. Not a
+                        window: the page stays free under it.
+                    </p>
+                </div>
+                <div class="settings">
+                    <div class="setting">
+                        <span>Corner</span>
+                        <div class="choice" role="group" aria-label="Corner" data-set="cCorner">
+                            <button type="button" data-value="bottom-left">Bottom left</button>
+                            <button type="button" data-value="bottom-right">Bottom right</button>
+                        </div>
+                    </div>
+                    <div class="setting">
+                        <span>Shows</span>
+                        <div class="choice" role="group" aria-label="Shows" data-set="cKind">
+                            <button type="button" data-value="returning">A code</button>
+                            <button type="button" data-value="product">A product</button>
+                            <button type="button" data-value="checkout">A word of trust</button>
+                        </div>
+                    </div>
+                    <div class="setting">
+                        <span>Closed</span>
+                        <div class="choice" role="group" aria-label="Closed" data-set="cAfter">
+                            <button type="button" data-value="tab">Folds into a tab</button>
+                            <button type="button" data-value="none">Goes</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="actions">
+                    <button type="button" class="button" data-show-corner>Show the corner card</button>
+                    <button type="button" class="button secondary" data-remove-corner>Take it away</button>
+                </div>
+                <p class="note">
+                    Folded, the card waits as a side tab on its edge; pressed, it comes back. A narrow screen puts
+                    it across the bottom.
+                </p>
+                <pre><code>import { showCorner } from "@plusguard/promo";
+
+showCorner({
+    id: "welcome",
+    badge: "Welcome back",
+    title: "Your picks are waiting",
+    text: "This code makes shipping free today.",
+    code: "WELCOME",
+    tab: "Free shipping", // closed, it folds into a side tab
+});</code></pre>
+            </article>
+
             <section>
                 <h2>Scenarios</h2>
                 <p>
@@ -505,7 +557,7 @@ openSignup({
         </main>
 
         <script type="module">
-            import { openWheel, openSignup, openScratch, showTab, forgetPromo } from "https://cdn.jsdelivr.net/npm/@plusguard/promo@0.4.0/dist/index.js";
+            import { openWheel, openSignup, openScratch, showTab, showCorner, forgetPromo } from "https://cdn.jsdelivr.net/npm/@plusguard/promo@0.5.0/dist/index.js";
 
             // --- What the windows say, in both languages. ---
             const FORMATS = {
@@ -514,7 +566,7 @@ openSignup({
                 gift: { tr: "Hediye kutusu", en: "Gift boxes" },
                 signup: { tr: "Form karşılığı kod", en: "Sign-up code", ready: true },
                 products: { tr: "Kupon + ürünler", en: "Coupon + products" },
-                corner: { tr: "Köşe kartı", en: "Corner card" },
+                corner: { tr: "Köşe kartı", en: "Corner card", ready: true },
                 tab: { tr: "Kenar sekmesi", en: "Side tab", ready: true },
                 countdown: { tr: "Geri sayım", en: "Countdown" },
                 bar: { tr: "Üst şerit", en: "Top bar" },
@@ -535,6 +587,9 @@ openSignup({
                 },
                 {
                     id: "returning",
+                    corner: [["Tekrar hoş geldin", "Seçtiklerin seni bekliyor", "Kaldığın yerden devam et — bu kod bugün kargoyu bedava yapar."], ["Welcome back", "Your picks are waiting", "Pick up where you left off — this code makes shipping free today."]],
+                    cornerKind: "code",
+                    cornerCode: "TEKRAR",
                     tr: ["Geri dönen ziyaretçi", "Daha önce gelmiş, henüz kod almamış."],
                     en: ["Returning visitor", "Has been here before, and has no code yet."],
                     formats: ["wheel", "corner"],
@@ -551,6 +606,8 @@ openSignup({
                 },
                 {
                     id: "added",
+                    corner: [["Bununla iyi gider", "Deri Kemer", "Elbisenle birlikte %15 indirimli."], ["Goes well with it", "Leather belt", "15% off with your dress."]],
+                    cornerKind: "belt",
                     tr: ["Sepete ekleme", "Ürün sepete eklendiği an; sepet çekmecesi açılırken ya da hemen ardından."],
                     en: ["Added to cart", "The moment an item goes in the cart; as the cart drawer opens, or just after."],
                     formats: ["shipping", "products", "corner"],
@@ -564,12 +621,17 @@ openSignup({
                 },
                 {
                     id: "checkout",
+                    corner: [["Güvenle alışveriş", "Kargo bedava · 14 gün iade", "Ödemen 256-bit SSL ile korunuyor; bir sorun olursa iade bizden."], ["Shop with peace of mind", "Free shipping · 14-day returns", "Your payment is protected with 256-bit SSL; if anything is wrong, returns are on us."]],
+                    cornerKind: "trust",
                     tr: ["Ödeme sayfasından çıkış", "Ödeme adımında ayrılmak üzere — burada indirimden çok güven işe yarar: kargo, iade, güvenli ödeme."],
                     en: ["Leaving the checkout", "About to leave the payment step — trust works better than a discount here: shipping, returns, safe payment."],
                     formats: ["notice", "corner"],
                 },
                 {
                     id: "coupon",
+                    corner: [["Kod mu arıyorsun?", "Bunu dene", "İlk siparişinde %10 indirim."], ["Looking for a code?", "Try this one", "10% off your first order."]],
+                    cornerKind: "code",
+                    cornerCode: "HOSGELDIN10",
                     tr: ["Kupon kodu arayan", "Ödemede kupon alanına yanlış kod yazıyor ya da alanı açıp boş bırakıyor."],
                     en: ["Looking for a coupon", "Types a wrong code in the coupon field at checkout, or opens it and leaves it empty."],
                     formats: ["signup", "corner"],
@@ -583,6 +645,8 @@ openSignup({
                 },
                 {
                     id: "product",
+                    corner: [["Flaş indirim", "Keten Gömlek Elbise", "Sonraki 2 saat %20 indirimli."], ["Flash sale", "Linen shirt dress", "20% off for the next two hours."]],
+                    cornerKind: "dress",
                     tr: ["Ürün inceleme", "Aynı ürüne bir süre bakıyor ya da ona tekrar dönüyor."],
                     en: ["Looking at a product", "Stays on a product for a while, or comes back to it."],
                     formats: ["signup", "corner"],
@@ -603,6 +667,9 @@ openSignup({
                 },
                 {
                     id: "idle",
+                    corner: [["Hâlâ burada mısın?", "Sana %5 ayırdık", "Kodu sepette kullan."], ["Still here?", "We kept 5% for you", "Use the code in your cart."]],
+                    cornerKind: "code",
+                    cornerCode: "BURADA5",
                     tr: ["Hareketsizlik", "Bir süredir hiçbir şeye dokunmadı."],
                     en: ["Idle", "Has not touched anything for a while."],
                     formats: ["wheel", "corner"],
@@ -681,6 +748,7 @@ openSignup({
                     kvkk: 'Paylaştığım bilgilerin KVKK kapsamında işlenmesine ilişkin <a href="#">Aydınlatma Metni</a>\'ni okudum.',
                     etk: "Kampanya ve indirimlerden e-posta, SMS ve WhatsApp ile haberdar olmak istiyorum.",
                     decline: "Hayır, indirim istemiyorum",
+                    cornerAction: ["Sepete ekle", "Ürüne git"],
                     ready: ["Kodun hazır!", "500 TL ve üzeri alışverişlerde geçerli."],
                     labels: { close: "Kapat", spin: "Çevir", spinning: "Çark dönüyor…", claim: "Kodumu göster", claiming: "Bir saniye…", start: "Kartımı al", starting: "Bir saniye…", scratch: "Kazımak için sürükle", revealAll: "Hepsini aç", email: "E-posta", copy: "Kopyala", copied: "Kopyalandı", continue: "Alışverişe devam et", error: "Bir sorun oldu, tekrar dener misin?" },
                 },
@@ -695,6 +763,7 @@ openSignup({
                     kvkk: 'I have read the <a href="#">privacy notice</a> on how my details are used.',
                     etk: "Send me campaigns and discounts by e-mail, SMS and WhatsApp.",
                     decline: "No thanks, I don't want a discount",
+                    cornerAction: ["Add to cart", "See the dress"],
                     ready: ["Your code is ready!", "On orders of ₺500 and more."],
                     labels: {},
                 },
@@ -716,7 +785,7 @@ openSignup({
 
             // --- Settings: kept in this browser. ---
             const KEY = "pg-example-promo";
-            const defaults = { lang: "tr", layout: "side", asks: "phone", logo: "logo", sLayout: "modal", sAsks: "email", sImage: "image", xLayout: "modal", xTiles: "one", xAsks: "email", tSide: "right", tOpens: "signup", tAfter: "tab" };
+            const defaults = { lang: "tr", layout: "side", asks: "phone", logo: "logo", sLayout: "modal", sAsks: "email", sImage: "image", xLayout: "modal", xTiles: "one", xAsks: "email", tSide: "right", tOpens: "signup", tAfter: "tab", cCorner: "bottom-left", cKind: "returning", cAfter: "tab" };
             let s = { ...defaults };
             try {
                 s = { ...defaults, ...JSON.parse(localStorage.getItem(KEY) || "{}") };
@@ -844,7 +913,34 @@ openSignup({
                 });
             }
 
-            const show = { wheel: showWheel, signup: showSignup, scratch: showScratch, tab: (sc) => leaveTab(sc.signup ? "signup" : "wheel", sc) };
+            const show = { wheel: showWheel, signup: showSignup, scratch: showScratch, tab: (sc) => leaveTab(sc.signup ? "signup" : "wheel", sc), corner: (sc) => cornerCard(sc) };
+
+            // The corner card: a code, a product, or a word of trust.
+            const PICTURES = {
+                dress: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="#efe9e1"/><path d="M48 22h24l4 14-6 6 14 56H36l14-56-6-6z" fill="#7a7a72"/></svg>',
+                belt: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="#efe9e1"/><rect x="14" y="52" width="92" height="16" rx="3" fill="#6b5a4a"/><rect x="30" y="47" width="22" height="26" rx="3" fill="none" stroke="#c9a86a" stroke-width="5"/></svg>',
+            };
+            let corner = null;
+            function cornerCard(scenario) {
+                const t = TEXT[s.lang];
+                const [badge, title, text] = scenario.corner[s.lang === "tr" ? 0 : 1];
+                const kind = scenario.cornerKind;
+                const product = kind === "dress" || kind === "belt";
+                corner = showCorner({
+                    id: "example-corner",
+                    corner: s.cCorner,
+                    badge,
+                    title,
+                    text,
+                    code: scenario.cornerCode,
+                    image: product ? "data:image/svg+xml," + encodeURIComponent(PICTURES[kind]) : undefined,
+                    action: product ? { label: t.cornerAction[kind === "belt" ? 0 : 1], href: "#" } : undefined,
+                    tab: s.cAfter === "tab" ? badge : undefined,
+                    labels: t.labels,
+                });
+            }
+            document.querySelector("[data-show-corner]").addEventListener("click", () => cornerCard(SCENARIOS.find((sc) => sc.id === s.cKind)));
+            document.querySelector("[data-remove-corner]").addEventListener("click", () => corner?.remove());
 
             // The side tab: the offer, or a word for the window it opens.
             const TAB = { wheel: ["Çarkı çevir", "Spin the wheel"], scratch: ["Kartını kazı", "Scratch your card"] };

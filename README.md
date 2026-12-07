@@ -5,7 +5,7 @@ and back-button offers, corner cards and side tabs — with a table of when
 to show each. No dependencies.
 
 The formats come one by one. Ready: **the wheel**, **the sign-up code**,
-**the scratch card** and **the side tab**.
+**the scratch card**, **the side tab** and **the corner card**.
 
 ```sh
 npm install @plusguard/promo
@@ -41,9 +41,9 @@ openWheel({
 ### Without a build step
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/promo@0.4.0/index.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/promo@0.5.0/index.css" />
 <script type="module">
-    import { openWheel, openSignup, openScratch, showTab } from "https://cdn.jsdelivr.net/npm/@plusguard/promo@0.4.0/dist/index.js";
+    import { openWheel, openSignup, openScratch, showTab, showCorner } from "https://cdn.jsdelivr.net/npm/@plusguard/promo@0.5.0/dist/index.js";
     openWheel({ /* … */ });
 </script>
 ```
@@ -254,6 +254,52 @@ function offer() {
 
 `showTab` returns `{ element, remove }`.
 
+## The corner card
+
+A small card in a corner of the page — an offer with its code, a product,
+a word of trust. Not a window: nothing behind it is locked or dimmed.
+
+```ts
+import { showCorner } from "@plusguard/promo";
+
+showCorner({
+    id: "flash",
+    badge: "Flash sale",
+    title: "Linen shirt dress",
+    text: "20% off for the next two hours.",
+    image: "/products/linen-dress.jpg",
+    action: { label: "See the dress", href: "/linen-dress" },
+    tab: "Flash sale", // closed, it folds into a side tab that brings it back
+});
+```
+
+- **What it holds:** a `badge`, the `title`, a `text`, a picture on its
+  left, a `code` with Copy beside it, a button (`action`: a link, or
+  `onClick`). Any of them, but the title.
+- **Closed** with its × or Escape: gone — or, with `tab`, folded into a
+  side tab on its own edge that brings it back (the same `id`).
+- **One for each `id`:** a second card takes the first one's place.
+- **On a narrow screen** it runs across the bottom, a little in from the
+  edges.
+- The code here is one the site gives everyone (`WELCOME10`); a code for
+  one visitor comes from the sign-up, the wheel or the scratch card.
+
+| Option | | Default |
+|---|---|---|
+| `title` | | — |
+| `text`, `badge` | | none |
+| `image`, `imageAlt` | a picture beside the words | none |
+| `code` | a code to copy | none |
+| `action` | `{ label, href }` or `{ label, onClick }` | none |
+| `id` | one card for each | a new one |
+| `corner` | `"bottom-left"`, `"bottom-right"`, `"top-left"`, `"top-right"` | `"bottom-left"` |
+| `tab` | closed, it folds into a side tab with these words | none |
+| `onClose` | after the visitor closed it | — |
+| `labels` | `close`, `copy`, `copied` | English |
+
+`showCorner` returns `{ element, remove }`; `remove` takes away whatever the
+id shows then — the card, or the tab it folded into.
+
 ## Labels
 
 The words every window uses, in English unless given:
@@ -286,11 +332,12 @@ Every window, set on `:root` or `.pg-promo`:
 | `--pg-promo-close-bg`, `--pg-promo-close-ink` | the close button | `#18181b`, `#fff` |
 | `--pg-promo-code-bg`, `--pg-promo-code-line` | the code ticket | `#e4e4e7`, `#71717a` |
 | `--pg-promo-error` | the form's error | `#dc2626` |
-| `--pg-promo-offer` | the sign-up's offer, the scratch card's prize | `#d9480f` |
+| `--pg-promo-offer` | the sign-up's offer, the scratch card's prize, the corner card's badge | `#d9480f` |
 | `--pg-promo-scratch-card`, `--pg-promo-scratch-bg` | the scratch card, under its foil | `#f39c1f`, `#fff` |
 | `--pg-promo-tab-bg`, `--pg-promo-tab-ink`, `--pg-promo-tab-radius` | the side tab | `#18181b`, `#fff`, `0.75rem` |
 | `--pg-promo-tab-top` | where along the edge (set by `top`) | `50%` |
-| `--pg-promo-z` | the side tab above the page | `2147482000` |
+| `--pg-promo-z` | the side tab and the corner card above the page | `2147482000` |
+| `--pg-promo-corner-width`, `--pg-promo-corner-inset`, `--pg-promo-corner-radius` | the corner card | `21rem`, `1rem`, `1rem` |
 | `--pg-promo-foil`, `--pg-promo-foil-shine`, `--pg-promo-foil-ink` | the foil and its words | `#b4b4bd`, `#ececf1`, `#52525b` |
 | `--pg-promo-wheel-a`, `-b`, `-c` | the slices in turn (`c`: an odd last one) | `#f39c1f`, `#fff`, `#fbd38d` |
 | `--pg-promo-wheel-a-ink`, `-b-ink`, `-c-ink` | their words | `#18181b` |
@@ -306,7 +353,8 @@ wheel's logo and the sign-up's picture sit in a `pg-imageGroup` box.
 
 [`examples/static`](examples/static) — open `index.html` by
 double-clicking; the package comes from jsDelivr. The wheel, the
-sign-up code, the scratch card and the side tab with every setting, and the table of scenarios — Turkish and English — with a button
+sign-up code, the scratch card, the side tab and the corner card with
+every setting, and the table of scenarios — Turkish and English — with a button
 for each format that is ready. The windows speak Turkish or English.
 
 [`examples/react/Example.tsx`](examples/react/Example.tsx) — the same

@@ -1,4 +1,4 @@
-export declare const VERSION = "0.4.0";
+export declare const VERSION = "0.5.0";
 export type PromoField = {
     /** The key in the values `spin` and `submit` receive. */
     name: string;
@@ -135,6 +135,31 @@ export type TabHandle = {
     element: HTMLElement;
     remove: () => void;
 };
+export type CornerOptions = {
+    title: string;
+    text?: string;
+    /** Small, above the title: "Flash sale". */
+    badge?: string;
+    /** A picture beside the words — a product, mostly. */
+    image?: string;
+    imageAlt?: string;
+    /** A code to copy — one the site gives everyone, as "WELCOME10". */
+    code?: string;
+    /** A button: a link, or something to do. */
+    action?: {
+        label: string;
+        href?: string;
+        onClick?: () => void;
+    };
+    /** One card for each id: a second takes the first one's place. */
+    id?: string;
+    /** Default "bottom-left". */
+    corner?: "bottom-left" | "bottom-right" | "top-left" | "top-right";
+    /** Closed, it leaves a side tab with these words that brings it back. */
+    tab?: string;
+    onClose?: () => void;
+    labels?: Partial<Labels>;
+};
 export type PromoHandle = {
     dialog: HTMLDialogElement;
     close: () => void;
@@ -151,4 +176,9 @@ export declare function openSignup(options: SignupOptions): PromoHandle;
 export declare function openScratch(options: ScratchOptions): PromoHandle;
 /** A tab on the edge of the screen that opens something — a window, mostly. */
 export declare function showTab(options: TabOptions): TabHandle;
+/**
+ * A small card in a corner of the page — an offer, a product, a word of
+ * trust. Not a window: the page stays free under it.
+ */
+export declare function showCorner(options: CornerOptions): TabHandle;
 export {};

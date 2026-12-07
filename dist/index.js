@@ -3,7 +3,8 @@
  * codes, exit and back-button offers, corner cards and side tabs — and a
  * table of when to show each.
  *
- * The formats come one by one. Ready: the wheel and the sign-up code.
+ * The formats come one by one. Ready: the wheel, the sign-up code, the
+ * scratch card and the side tab.
  *
  *   openWheel({
  *       segments: [{ id: "p4", label: "%4" }, { id: "tl350", label: "350 TL" }, …],
@@ -28,13 +29,17 @@
  * window with an `id` remembers its result in this browser (localStorage,
  * `pg-promo`): opened again, it shows the code it gave, not a second try.
  */
-export const VERSION = "0.3.0";
+export const VERSION = "0.4.0";
 const LABELS = {
     close: "Close",
     spin: "Spin",
     spinning: "Spinning…",
     claim: "Show my code",
     claiming: "One moment…",
+    start: "Get my card",
+    starting: "One moment…",
+    scratch: "Scratch here",
+    revealAll: "Reveal it all",
     email: "E-mail",
     copy: "Copy",
     copied: "Copied",
@@ -166,6 +171,7 @@ function promoWindow(kind, layout, o, L, idle, working) {
     dialog.append(panel);
     let result = o.id ? getPromoResult(o.id) : null;
     let busy = false;
+    let above = null;
     let resized = () => { };
     function shape(after) {
         resized = () => {
@@ -212,7 +218,7 @@ function promoWindow(kind, layout, o, L, idle, working) {
         go.type = "button";
         go.addEventListener("click", () => dialog.close());
         box.append(go);
-        body.replaceChildren(box);
+        body.replaceChildren(...(above ? [above] : []), box);
         (first ?? go).focus();
     }
     function onSubmit(ask, land) {
@@ -271,7 +277,7 @@ function promoWindow(kind, layout, o, L, idle, working) {
             form.querySelector("input")?.focus();
         return { dialog, close: () => dialog.close() };
     }
-    return { dialog, panel, body, form, key, result: () => result, shape, onSubmit, open };
+    return { dialog, panel, body, form, key, result: () => result, shape, lead: (n) => (above = n), onSubmit, open };
 }
 // --- The wheel. ---
 // Drawn once: slice 0 centred on 0° (three o'clock), the rest clockwise.
@@ -430,4 +436,221 @@ export function openSignup(options) {
     w.shape();
     w.onSubmit(options.submit);
     return w.open();
+}
+// --- The scratch card. ---
+// The foil over a tile: a canvas the pointer wipes away. Once `clear` of it
+// is gone, the rest fades.
+function foil(tile, hint, clear, done) {
+    const canvas = el("canvas", "pg-promo-scratch-foil");
+    canvas.setAttribute("aria-hidden", "true");
+    tile.append(canvas);
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    let w = 0;
+    let h = 0;
+    let gone = false;
+    function paint() {
+        const box = tile.getBoundingClientRect();
+        const dpr = devicePixelRatio || 1;
+        w = box.width;
+        h = box.height;
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const css = getComputedStyle(tile);
+        const prop = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
+        const a = prop("--pg-promo-foil", "#b4b4bd");
+        const b = prop("--pg-promo-foil-shine", "#ececf1");
+        const shine = ctx.createLinearGradient(0, 0, w, h);
+        shine.addColorStop(0, a);
+        shine.addColorStop(0.5, b);
+        shine.addColorStop(1, a);
+        ctx.globalCompositeOperation = "source-over";
+        ctx.fillStyle = shine;
+        ctx.fillRect(0, 0, w, h);
+        // A little glitter, so it reads as foil.
+        ctx.fillStyle = "rgb(255 255 255 / 0.35)";
+        for (let i = 0; i < (w * h) / 220; i++)
+            ctx.fillRect(Math.random() * w, Math.random() * h, 1.2, 1.2);
+        ctx.fillStyle = prop("--pg-promo-foil-ink", "#52525b");
+        ctx.font = `700 ${Math.max(11, Math.min(17, w / 11))}px ${css.fontFamily || "sans-serif"}`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        // The hint, broken into lines that fit.
+        const lines = [];
+        for (const word of hint.split(/\s+/)) {
+            const line = lines.length ? `${lines[lines.length - 1]} ${word}` : word;
+            if (lines.length && ctx.measureText(line).width <= w - 16)
+                lines[lines.length - 1] = line;
+            else
+                lines.push(word);
+        }
+        const size = parseFloat(ctx.font.match(/(\d+(?:\.\d+)?)px/)?.[1] ?? "14") * 1.25;
+        lines.forEach((line, i) => ctx.fillText(line, w / 2, h / 2 + (i - (lines.length - 1) / 2) * size, w - 16));
+        ctx.globalCompositeOperation = "destination-out";
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+    }
+    function off() {
+        if (gone)
+            return;
+        gone = true;
+        canvas.setAttribute("data-pg-promo-cleared", "");
+        done();
+    }
+    // How much is gone: every 8th pixel's alpha, read now and then.
+    let checking = 0;
+    function check() {
+        if (gone || checking)
+            return;
+        checking = requestAnimationFrame(() => {
+            checking = 0;
+            const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+            let clearN = 0;
+            let all = 0;
+            for (let i = 3; i < data.length; i += 32) {
+                all++;
+                if (data[i] < 64)
+                    clearN++;
+            }
+            if (all && clearN / all >= clear)
+                off();
+        });
+    }
+    let last = null;
+    const at = (e) => {
+        const box = canvas.getBoundingClientRect();
+        return { x: ((e.clientX - box.left) / box.width) * w, y: ((e.clientY - box.top) / box.height) * h };
+    };
+    const brush = () => Math.max(12, Math.min(w, h) * 0.16);
+    function stroke(from, to) {
+        ctx.lineWidth = brush() * 2;
+        ctx.beginPath();
+        ctx.moveTo(from.x, from.y);
+        ctx.lineTo(to.x + 0.01, to.y);
+        ctx.stroke();
+        check();
+    }
+    canvas.addEventListener("pointerdown", (e) => {
+        if (gone)
+            return;
+        e.preventDefault();
+        canvas.setPointerCapture(e.pointerId);
+        last = at(e);
+        stroke(last, last);
+    });
+    canvas.addEventListener("pointermove", (e) => {
+        if (!last || gone)
+            return;
+        const p = at(e);
+        stroke(last, p);
+        last = p;
+    });
+    const up = () => {
+        last = null;
+    };
+    canvas.addEventListener("pointerup", up);
+    canvas.addEventListener("pointercancel", up);
+    paint();
+    return { off };
+}
+function scratchCard(reveal, winning) {
+    const card = el("div", "pg-promo-scratch-card");
+    card.style.setProperty("--pg-promo-scratch-tiles", String(reveal.length));
+    if (reveal.length > 1)
+        card.setAttribute("data-pg-promo-tiles", "");
+    if (winning)
+        card.setAttribute("data-pg-promo-match", "");
+    const tiles = reveal.map((text) => {
+        const tile = el("div", "pg-promo-scratch-tile");
+        tile.append(el("span", "pg-promo-scratch-prize", text));
+        card.append(tile);
+        return tile;
+    });
+    return { card, tiles };
+}
+/** Opens a scratch card; a window already open closes first. */
+export function openScratch(options) {
+    const L = { ...LABELS, ...options.labels };
+    const layout = options.layout ?? "modal";
+    const n = Math.max(1, Math.round(options.tiles ?? 1));
+    const w = promoWindow("scratch", layout, options, L, L.start, L.starting);
+    const under = (r) => {
+        const r0 = r.reveal ?? r.title;
+        return Array.isArray(r0) ? r0.slice(0, n).concat(Array(Math.max(0, n - r0.length)).fill(r0[0] ?? "")) : Array(n).fill(r0);
+    };
+    w.panel.append(w.body);
+    w.shape();
+    w.onSubmit(options.scratch, (r) => new Promise((done) => {
+        const { card, tiles } = scratchCard(under(r), !!r.code);
+        const all = el("button", "pg-promo-link", L.revealAll);
+        all.type = "button";
+        const stage = el("div", "pg-promo-scratch-stage");
+        stage.append(card, all);
+        w.form.replaceWith(stage);
+        w.dialog.setAttribute("data-pg-promo-state", "scratching");
+        // Under the foil, nothing to read out until it is off.
+        card.setAttribute("aria-hidden", "true");
+        let left = tiles.length;
+        const foils = tiles.map((tile) => foil(tile, L.scratch, options.clear ?? 0.5, () => {
+            if (--left)
+                return;
+            card.removeAttribute("aria-hidden");
+            w.lead(card);
+            // A moment to see it, then the code.
+            setTimeout(done, reduced() ? 150 : 700);
+        }));
+        all.addEventListener("click", () => foils.forEach((f) => f.off()));
+    }));
+    // Scratched before: the card as it was left, and the code.
+    const before = w.result();
+    if (before)
+        w.lead(scratchCard(under(before), !!before.code).card);
+    return w.open();
+}
+// --- The side tab. ---
+const tabs = new Map();
+/** A tab on the edge of the screen that opens something — a window, mostly. */
+export function showTab(options) {
+    const L = { ...LABELS, ...options.labels };
+    const id = options.id ?? `tab-${++uid}`;
+    tabs.get(id)?.remove();
+    const tab = el("div", "pg-promo-tab");
+    tab.setAttribute("data-pg-promo-side", options.side ?? "right");
+    tab.setAttribute("data-pg-promo-tab", id);
+    if (options.top)
+        tab.style.setProperty("--pg-promo-tab-top", options.top);
+    const open = el("button", "pg-promo-tab-open", options.label);
+    open.type = "button";
+    tab.append(open);
+    let gone = false;
+    function remove() {
+        if (gone)
+            return;
+        gone = true;
+        if (tabs.get(id) === handle)
+            tabs.delete(id);
+        tab.setAttribute("data-pg-promo-leaving", "");
+        // Gone once it has slid out.
+        setTimeout(() => tab.remove(), reduced() ? 0 : 450);
+    }
+    open.addEventListener("click", () => {
+        if (options.removeOnOpen !== false)
+            remove();
+        options.onOpen();
+    });
+    if (options.closable !== false) {
+        const close = el("button", "pg-promo-tab-close");
+        close.type = "button";
+        close.setAttribute("aria-label", L.close);
+        close.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+        close.addEventListener("click", () => {
+            remove();
+            options.onDismiss?.();
+        });
+        tab.append(close);
+    }
+    document.body.append(tab);
+    const handle = { element: tab, remove };
+    tabs.set(id, handle);
+    return handle;
 }

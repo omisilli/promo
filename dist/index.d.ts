@@ -1,4 +1,4 @@
-export declare const VERSION = "0.3.0";
+export declare const VERSION = "0.4.0";
 export type PromoField = {
     /** The key in the values `spin` and `submit` receive. */
     name: string;
@@ -34,6 +34,11 @@ export type PromoResult = {
     text?: string;
     /** The code to copy. None: a result without one — "next time". */
     code?: string;
+    /**
+     * Under a scratch card's foil: one text, or one for each tile — three
+     * alike for a win. By default the title.
+     */
+    reveal?: string | string[];
 };
 export type PromoValues = Record<string, string | boolean>;
 declare const LABELS: {
@@ -42,6 +47,10 @@ declare const LABELS: {
     spinning: string;
     claim: string;
     claiming: string;
+    start: string;
+    starting: string;
+    scratch: string;
+    revealAll: string;
     email: string;
     copy: string;
     copied: string;
@@ -94,6 +103,38 @@ export type SignupOptions = PromoOptions & {
     /** A link under the button that closes it: "No thanks, I'll pay full price". */
     decline?: string;
 };
+export type ScratchOptions = PromoOptions & {
+    /** Asks the site what is under the foil — the values of the form in. */
+    scratch: (values: PromoValues) => PromoResult | Promise<PromoResult>;
+    /** "modal": in the middle · "sheet": from the bottom. On a narrow screen a sheet. */
+    layout?: "modal" | "sheet";
+    /** One card, or tiles to match — three alike win. Default 1. */
+    tiles?: number;
+    /** How much of the foil comes off before it all goes, 0–1. Default 0.5. */
+    clear?: number;
+};
+export type TabOptions = {
+    /** The words on the tab: "10% off". */
+    label: string;
+    /** What a press does — opens a window, most often. */
+    onOpen: () => void;
+    /** One tab for each id: a second takes the first one's place. */
+    id?: string;
+    /** The edge it sits on. Default "right". */
+    side?: "right" | "left";
+    /** Where along the edge, as CSS: "50%", "12rem". Default "50%". */
+    top?: string;
+    /** Default true: pressed, the tab goes. */
+    removeOnOpen?: boolean;
+    /** Default true: a small × takes it away. */
+    closable?: boolean;
+    onDismiss?: () => void;
+    labels?: Partial<Labels>;
+};
+export type TabHandle = {
+    element: HTMLElement;
+    remove: () => void;
+};
 export type PromoHandle = {
     dialog: HTMLDialogElement;
     close: () => void;
@@ -106,4 +147,8 @@ export declare function forgetPromo(id?: string): void;
 export declare function openWheel(options: WheelOptions): PromoHandle;
 /** Opens a sign-up form that gives a code; a window already open closes first. */
 export declare function openSignup(options: SignupOptions): PromoHandle;
+/** Opens a scratch card; a window already open closes first. */
+export declare function openScratch(options: ScratchOptions): PromoHandle;
+/** A tab on the edge of the screen that opens something — a window, mostly. */
+export declare function showTab(options: TabOptions): TabHandle;
 export {};

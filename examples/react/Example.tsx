@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { forgetPromo, openSignup, openWheel, type PromoHandle } from "@plusguard/promo";
+import { forgetPromo, openScratch, openSignup, openWheel, showTab, type PromoHandle, type PromoResult, type TabHandle } from "@plusguard/promo";
 import "@plusguard/promo/index.css";
 
 /*
@@ -22,17 +22,23 @@ type Settings = {
     sLayout: "modal" | "sheet";
     sAsks: "email" | "both";
     sImage: "image" | "none";
+    xLayout: "modal" | "sheet";
+    xTiles: "one" | "three";
+    xAsks: "email" | "none";
+    tSide: "right" | "left";
+    tOpens: "signup" | "wheel" | "scratch";
+    tAfter: "tab" | "none";
 };
 
 // --- What the windows say, in both languages. ---
 const FORMATS: Record<string, { tr: string; en: string; ready?: boolean }> = {
     wheel: { tr: "Çark", en: "Wheel", ready: true },
-    scratch: { tr: "Kazı kartı", en: "Scratch cards" },
+    scratch: { tr: "Kazı kartı", en: "Scratch cards", ready: true },
     gift: { tr: "Hediye kutusu", en: "Gift boxes" },
     signup: { tr: "Form karşılığı kod", en: "Sign-up code", ready: true },
     products: { tr: "Kupon + ürünler", en: "Coupon + products" },
     corner: { tr: "Köşe kartı", en: "Corner card" },
-    tab: { tr: "Kenar sekmesi", en: "Side tab" },
+    tab: { tr: "Kenar sekmesi", en: "Side tab", ready: true },
     countdown: { tr: "Geri sayım", en: "Countdown" },
     bar: { tr: "Üst şerit", en: "Top bar" },
     shipping: { tr: "Kargo çubuğu", en: "Free-shipping bar" },
@@ -48,6 +54,9 @@ type Scenario = {
     wheel?: [string, string];
     /** The sign-up code's offer, title and text: Turkish, English. */
     signup?: [[string, string, string], [string, string, string]];
+    /** The scratch card's title and text: Turkish, English. */
+    scratch?: [[string, string], [string, string]];
+    tiles?: number;
     layout?: Settings["layout"];
 };
 
@@ -58,6 +67,7 @@ const SCENARIOS: Scenario[] = [
         en: ["First visit", "Someone new to the store; after a few seconds, or once part of the page is scrolled."],
         formats: ["wheel", "signup", "scratch", "tab"],
         wheel: ["Çark Çevir, İndirimi Kazan!", "Spin the wheel, win a discount!"],
+        scratch: [["Kazı, kazan!", "Kartı kazı, altındaki indirim senin."], ["Scratch and win!", "Scratch the card — the discount under it is yours."]],
         signup: [["%10 indirim", "İlk siparişine özel", "E-postanı bırak, kodun hemen gelsin."], ["10% off", "On your first order", "Leave your e-mail and get your code now."]],
     },
     {
@@ -73,13 +83,34 @@ const SCENARIOS: Scenario[] = [
         en: ["About to leave", "On a computer the pointer heads for the top of the browser; on a phone, a quick scroll up or leaving the tab."],
         formats: ["wheel", "signup", "scratch"],
         wheel: ["Gitmeden bir çevir", "One spin before you go"],
+        scratch: [["Gitmeden bir kazı", "Kartın altında bir hediye var."], ["One scratch before you go", "There is a gift under the card."]],
         signup: [["%15 indirim", "Gitmeden önce", "Bu kod yalnız bugün geçerli."], ["15% off", "Before you go", "This code works today only."]],
+    },
+    {
+        id: "added",
+        tr: ["Sepete ekleme", "Ürün sepete eklendiği an; sepet çekmecesi açılırken ya da hemen ardından."],
+        en: ["Added to cart", "The moment an item goes in the cart; as the cart drawer opens, or just after."],
+        formats: ["shipping", "products", "corner"],
     },
     {
         id: "cart",
         tr: ["Sepetten vazgeçme", "Sepette ürün varken çıkmak üzere, sepet sayfasından ayrılıyor ya da ürün siliyor."],
         en: ["Leaving a full cart", "Items in the cart and about to leave, leaving the cart page, or removing an item."],
         formats: ["products", "tab", "countdown"],
+        signup: [["%5 indirim", "Sepetin seni bekliyor", "Siparişini şimdi tamamla, %5 bizden."], ["5% off", "Your cart is waiting", "Finish your order now and take 5% off."]],
+    },
+    {
+        id: "checkout",
+        tr: ["Ödeme sayfasından çıkış", "Ödeme adımında ayrılmak üzere — burada indirimden çok güven işe yarar: kargo, iade, güvenli ödeme."],
+        en: ["Leaving the checkout", "About to leave the payment step — trust works better than a discount here: shipping, returns, safe payment."],
+        formats: ["notice", "corner"],
+    },
+    {
+        id: "coupon",
+        tr: ["Kupon kodu arayan", "Ödemede kupon alanına yanlış kod yazıyor ya da alanı açıp boş bırakıyor."],
+        en: ["Looking for a coupon", "Types a wrong code in the coupon field at checkout, or opens it and leaves it empty."],
+        formats: ["signup", "corner"],
+        signup: [["%10 indirim", "Geçerli bir kodun yok mu?", "E-postanı bırak, sana özel kod hemen gelsin."], ["10% off", "No code that works?", "Leave your e-mail and get one of your own now."]],
     },
     {
         id: "back",
@@ -95,6 +126,13 @@ const SCENARIOS: Scenario[] = [
         signup: [["%10 indirim", "İncelediğin üründe", "Kodu sepette kullan."], ["10% off", "On the product you are looking at", "Use the code in your cart."]],
     },
     {
+        id: "favourite",
+        tr: ["Favorilere ekleyen", "Bir ürünü favorilerine ekledi."],
+        en: ["Adds to favourites", "Saves an item to their favourites."],
+        formats: ["signup"],
+        signup: [["Haber verelim", "Favorin indirime girince", "E-postanı bırak, fiyatı düşünce ilk sen bil — bir de kod bizden."], ["We'll tell you", "When your favourite goes on sale", "Leave your e-mail, be the first to know when the price drops — and take a code."]],
+    },
+    {
         id: "threshold",
         tr: ["Sepet tutarı eşiği", "Ücretsiz kargoya ya da bir sonraki indirime kalan tutar."],
         en: ["Close to a cart threshold", "What is left to free shipping or to the next discount."],
@@ -108,6 +146,13 @@ const SCENARIOS: Scenario[] = [
         wheel: ["Hâlâ karar veremedin mi?", "Still deciding?"],
     },
     {
+        id: "browsing",
+        tr: ["Birkaç sayfa gezen", "3–4 ürüne baktı ama sepete bir şey koymadı — ilk gelişten daha ilgili."],
+        en: ["Browsing a while", "Looked at three or four items but put nothing in the cart — keener than a first visit."],
+        formats: ["wheel", "tab"],
+        wheel: ["Beğendiğin bir şey var mı? Bir çevir", "Seen something you like? Take a spin"],
+    },
+    {
         id: "utm",
         tr: ["Kampanya linkinden gelen", "Reklam, e-posta ya da sosyal medya bağlantısından (UTM) geliyor."],
         en: ["From a campaign link", "Arrives from an ad, an e-mail or a social post (UTM)."],
@@ -119,6 +164,8 @@ const SCENARIOS: Scenario[] = [
         tr: ["Tarih aralığı", "Black Friday, yıl sonu — bitince kendiliğinden kapanır."],
         en: ["A date range", "Black Friday, the end of the year — closes by itself when it is over."],
         formats: ["bar", "countdown", "scratch", "gift"],
+        scratch: [["Black Friday kartı", "Üç aynısı gelirse indirim senin."], ["The Black Friday card", "Three of a kind and the discount is yours."]],
+        tiles: 3,
     },
     {
         id: "device",
@@ -135,6 +182,14 @@ const SCENARIOS: Scenario[] = [
         formats: ["signup", "wheel"],
         wheel: ["Üye ol, çarkı çevir", "Sign up and spin the wheel"],
         signup: [["150 TL", "Üye olana hoş geldin hediyesi", "Hesabını aç, kodun hemen gelsin."], ["₺150", "A welcome gift for signing up", "Open your account and get your code now."]],
+    },
+    {
+        id: "after",
+        tr: ["Sipariş sonrası", "Teşekkür sayfası: bir sonraki siparişe kod ya da arkadaşını getir, ikiniz de kazanın."],
+        en: ["After an order", "The thank-you page: a code for the next order, or bring a friend and you both win."],
+        formats: ["signup", "scratch"],
+        signup: [["%15 indirim", "Bir sonraki siparişine", "Arkadaşını getir, ikiniz de %15 kazanın."], ["15% off", "On your next order", "Bring a friend and you both get 15% off."]],
+        scratch: [["Teşekkürler! Bir kart da bizden", "Kazı, bir sonraki siparişindeki indirimini gör."], ["Thank you! A card from us", "Scratch it to see your discount on your next order."]],
     },
 ];
 
@@ -165,7 +220,7 @@ const TEXT = {
         etk: "Kampanya ve indirimlerden e-posta, SMS ve WhatsApp ile haberdar olmak istiyorum.",
         decline: "Hayır, indirim istemiyorum",
         ready: ["Kodun hazır!", "500 TL ve üzeri alışverişlerde geçerli."],
-        labels: { close: "Kapat", spin: "Çevir", spinning: "Çark dönüyor…", claim: "Kodumu göster", claiming: "Bir saniye…", email: "E-posta", copy: "Kopyala", copied: "Kopyalandı", continue: "Alışverişe devam et", error: "Bir sorun oldu, tekrar dener misin?" },
+        labels: { close: "Kapat", spin: "Çevir", spinning: "Çark dönüyor…", claim: "Kodumu göster", claiming: "Bir saniye…", start: "Kartımı al", starting: "Bir saniye…", scratch: "Kazımak için sürükle", revealAll: "Hepsini aç", email: "E-posta", copy: "Kopyala", copied: "Kopyalandı", continue: "Alışverişe devam et", error: "Bir sorun oldu, tekrar dener misin?" },
     },
     en: {
         text: "Today might be your lucky day.",
@@ -197,6 +252,8 @@ const GIFT =
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd8a8"/><stop offset="1" stop-color="#f76707"/></linearGradient></defs><rect width="400" height="500" fill="url(#g)"/><circle cx="330" cy="80" r="80" fill="#fff" opacity=".18"/><circle cx="50" cy="440" r="120" fill="#fff" opacity=".12"/><g transform="translate(110 170)"><rect x="0" y="70" width="180" height="140" rx="12" fill="#fff"/><rect x="-12" y="34" width="204" height="48" rx="12" fill="#fff4e6"/><rect x="80" y="34" width="20" height="176" fill="#e8590c"/><path d="M90 34C70-10 22-4 38 22C52 42 80 36 90 34C100 36 128 42 142 22C158-4 110-10 90 34Z" fill="#e8590c"/></g></svg>',
     );
 
+const TAB = { wheel: ["Çarkı çevir", "Spin the wheel"], scratch: ["Kartını kazı", "Scratch your card"] };
+
 // --- The site's server, played here: a prize by weight, a code. ---
 function pick() {
     let n = Math.random() * PRIZES.reduce((t, p) => t + p.weight, 0);
@@ -206,7 +263,7 @@ const code = () => Array.from({ length: 9 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ2345
 
 // --- Settings: kept in this browser. ---
 const KEY = "pg-example-promo";
-const DEFAULTS: Settings = { lang: "tr", layout: "side", asks: "phone", logo: "logo", sLayout: "modal", sAsks: "email", sImage: "image" };
+const DEFAULTS: Settings = { lang: "tr", layout: "side", asks: "phone", logo: "logo", sLayout: "modal", sAsks: "email", sImage: "image", xLayout: "modal", xTiles: "one", xAsks: "email", tSide: "right", tOpens: "signup", tAfter: "tab" };
 
 function Choice<K extends keyof Settings>({ label, name, options, s, set }: { label: string; name: K; options: [Settings[K], string][]; s: Settings; set: (s: Settings) => void }) {
     return (
@@ -226,13 +283,17 @@ function Choice<K extends keyof Settings>({ label, name, options, s, set }: { la
 export default function PromoExample() {
     const [s, setS] = useState<Settings>(DEFAULTS);
     const open = useRef<PromoHandle | null>(null);
+    const tab = useRef<TabHandle | null>(null);
 
     useEffect(() => {
         try {
             setS({ ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || "{}") });
         } catch {}
         // A route change takes the open wheel with it.
-        return () => open.current?.close();
+        return () => {
+            open.current?.close();
+            tab.current?.remove();
+        };
     }, []);
 
     function set(next: Settings) {
@@ -271,7 +332,10 @@ export default function PromoExample() {
                 const p = pick();
                 return { segment: p.id, title: p[s.lang][1], text: p[s.lang][2], code: p.lose ? undefined : code() };
             },
-            onClose: () => (open.current = null),
+            onClose: (r) => {
+                open.current = null;
+                left(r, "wheel", scenario);
+            },
         });
     }
 
@@ -300,11 +364,71 @@ export default function PromoExample() {
                 await new Promise((r) => setTimeout(r, 400));
                 return { title: t.ready[0], text: t.ready[1], code: code() };
             },
-            onClose: () => (open.current = null),
+            onClose: (r) => {
+                open.current = null;
+                left(r, "signup", scenario);
+            },
         });
     }
 
-    const show: Record<string, (sc: Scenario) => void> = { wheel: showWheel, signup: showSignup };
+    function showScratch(scenario: Scenario) {
+        const t = TEXT[s.lang];
+        const [title, text] = scenario.scratch![s.lang === "tr" ? 0 : 1];
+        const tiles = scenario.tiles ?? (s.xTiles === "three" ? 3 : 1);
+        const label = (p: Prize) => p[s.lang][0].replace("\n", " ");
+        const asks = s.xAsks === "email";
+        open.current = openScratch({
+            id: "example-scratch-" + scenario.id,
+            layout: s.xLayout,
+            tiles,
+            title,
+            text,
+            fields: asks ? [{ name: "email", label: t.email, type: "email" }] : [],
+            consents: asks
+                ? [
+                      { name: "kvkk", html: t.kvkk, required: true },
+                      { name: "etk", html: t.etk },
+                  ]
+                : [],
+            labels: t.labels,
+            // In a store: fetch("/api/scratch", { method: "POST", body: JSON.stringify(values) }).then((r) => r.json())
+            scratch: async () => {
+                await new Promise((r) => setTimeout(r, 400));
+                const p = pick();
+                // Three to match: a win, three alike; no win, three apart.
+                const reveal =
+                    tiles > 1 && p.lose
+                        ? PRIZES.filter((x) => !x.lose)
+                              .sort(() => Math.random() - 0.5)
+                              .slice(0, tiles)
+                              .map(label)
+                        : label(p);
+                return { title: p[s.lang][1], text: p[s.lang][2], code: p.lose ? undefined : code(), reveal };
+            },
+            onClose: (r) => {
+                open.current = null;
+                left(r, "scratch", scenario);
+            },
+        });
+    }
+
+    const show: Record<string, (sc: Scenario) => void> = { wheel: showWheel, signup: showSignup, scratch: showScratch, tab: (sc) => leaveTab(sc.signup ? "signup" : "wheel", sc) };
+
+    // The side tab: the offer, or a word for the window it opens.
+    function leaveTab(kind: "wheel" | "signup" | "scratch", scenario: Scenario) {
+        const i = s.lang === "tr" ? 0 : 1;
+        tab.current = showTab({
+            id: "example-tab",
+            label: kind === "signup" ? scenario.signup![i][0] : TAB[kind][i],
+            side: s.tSide,
+            labels: TEXT[s.lang].labels,
+            onOpen: () => show[kind](scenario),
+        });
+    }
+    // Closed without a code: the offer waits on the edge.
+    function left(result: PromoResult | null, kind: "wheel" | "signup" | "scratch", scenario: Scenario) {
+        if (!result && s.tAfter === "tab") leaveTab(kind, scenario);
+    }
 
     return (
         <main className="page">
@@ -317,7 +441,7 @@ export default function PromoExample() {
 
             <section>
                 <h2>Formats</h2>
-                <p>Two are here; the rest come one by one.</p>
+                <p>Four are here; the rest come one by one.</p>
             </section>
 
             <article className="card">
@@ -367,6 +491,56 @@ export default function PromoExample() {
                 </div>
                 <p className="note">
                     One code a visitor, as with the wheel: opened again, it shows the code it gave. The phone is optional when asked with the e-mail. On a narrow screen it opens as a sheet, the picture a band across the top.
+                </p>
+            </article>
+
+            <article className="card">
+                <div>
+                    <h3>The scratch card</h3>
+                    <p>
+                        A card to scratch with a finger or the mouse — one, or three to match. What is under the foil comes from the site before the card shows: <code>scratch</code> asks its server.
+                    </p>
+                </div>
+                <div className="settings">
+                    <Choice label="Layout" name="xLayout" s={s} set={set} options={[["modal", "Modal"], ["sheet", "Sheet"]]} />
+                    <Choice label="The card" name="xTiles" s={s} set={set} options={[["one", "One"], ["three", "Three to match"]]} />
+                    <Choice label="Asks for" name="xAsks" s={s} set={set} options={[["email", "E-mail"], ["none", "Nothing"]]} />
+                </div>
+                <div className="actions">
+                    <button type="button" className="button" onClick={() => showScratch(SCENARIOS[0])}>
+                        Show the card
+                    </button>
+                    <button type="button" className="button secondary" onClick={() => forgetPromo()}>
+                        Start over
+                    </button>
+                </div>
+                <p className="note">
+                    Half the foil off, the rest goes by itself; "Reveal it all" opens it with a key or a tap. Three alike win. One card a visitor, kept like the others.
+                </p>
+            </article>
+
+            <article className="card">
+                <div>
+                    <h3>The side tab</h3>
+                    <p>
+                        A word on the edge of the screen that opens a window — and, here, what a closed window leaves behind when the visitor took no code: the offer stays a press away.
+                    </p>
+                </div>
+                <div className="settings">
+                    <Choice label="Edge" name="tSide" s={s} set={set} options={[["right", "Right"], ["left", "Left"]]} />
+                    <Choice label="Opens" name="tOpens" s={s} set={set} options={[["signup", "The sign-up code"], ["wheel", "The wheel"], ["scratch", "The scratch card"]]} />
+                    <Choice label="Closed with no code" name="tAfter" s={s} set={set} options={[["tab", "Leaves a tab"], ["none", "Leaves nothing"]]} />
+                </div>
+                <div className="actions">
+                    <button type="button" className="button" onClick={() => leaveTab(s.tOpens, SCENARIOS[0])}>
+                        Show the tab
+                    </button>
+                    <button type="button" className="button secondary" onClick={() => tab.current?.remove()}>
+                        Take it away
+                    </button>
+                </div>
+                <p className="note">
+                    Pressed, the tab opens its window and goes; its × takes it away. One tab at a time here — a new one takes the old one's place.
                 </p>
             </article>
 

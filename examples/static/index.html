@@ -6,7 +6,7 @@
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>promo — example</title>
-        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/promo@0.3.0/index.css" />
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/promo@0.4.0/index.css" />
         <script>
             // Light or dark before the first paint: the switch's choice — one for
             // every example — or the system's.
@@ -239,6 +239,11 @@
             :root {
                 --pg-promo-bg: linear-gradient(90deg, #ececec, #f7f7f7);
             }
+            /* On a dark page, a light tab. */
+            :root[data-scheme="dark"] {
+                --pg-promo-tab-bg: #ededef;
+                --pg-promo-tab-ink: #18181b;
+            }
         </style>
     </head>
     <body>
@@ -267,7 +272,7 @@
 
             <section>
                 <h2>Formats</h2>
-                <p>Two are here; the rest come one by one.</p>
+                <p>Four are here; the rest come one by one.</p>
             </section>
 
             <article class="card">
@@ -377,6 +382,106 @@ openSignup({
 });</code></pre>
             </article>
 
+            <article class="card">
+                <div>
+                    <h3>The scratch card</h3>
+                    <p>
+                        A card to scratch with a finger or the mouse — one, or three to match. What is under the foil
+                        comes from the site before the card shows: <code>scratch</code> asks its server.
+                    </p>
+                </div>
+                <div class="settings">
+                    <div class="setting">
+                        <span>Layout</span>
+                        <div class="choice" role="group" aria-label="Layout" data-set="xLayout">
+                            <button type="button" data-value="modal">Modal</button>
+                            <button type="button" data-value="sheet">Sheet</button>
+                        </div>
+                    </div>
+                    <div class="setting">
+                        <span>The card</span>
+                        <div class="choice" role="group" aria-label="The card" data-set="xTiles">
+                            <button type="button" data-value="one">One</button>
+                            <button type="button" data-value="three">Three to match</button>
+                        </div>
+                    </div>
+                    <div class="setting">
+                        <span>Asks for</span>
+                        <div class="choice" role="group" aria-label="Asks for" data-set="xAsks">
+                            <button type="button" data-value="email">E-mail</button>
+                            <button type="button" data-value="none">Nothing</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="actions">
+                    <button type="button" class="button" data-show="scratch">Show the card</button>
+                    <button type="button" class="button secondary" data-forget>Start over</button>
+                </div>
+                <p class="note">
+                    Half the foil off, the rest goes by itself; "Reveal it all" opens it with a key or a tap. Three
+                    alike win. One card a visitor, kept like the others.
+                </p>
+                <pre><code>import { openScratch } from "@plusguard/promo";
+
+openScratch({
+    id: "black-friday",
+    tiles: 3,
+    title: "Three of a kind and the discount is yours",
+    scratch: (values) => fetch("/api/scratch", { method: "POST", body: JSON.stringify(values) }).then((r) => r.json()),
+    // the site answers { title, text, code, reveal: ["10%", "10%", "10%"] }
+});</code></pre>
+            </article>
+
+            <article class="card">
+                <div>
+                    <h3>The side tab</h3>
+                    <p>
+                        A word on the edge of the screen that opens a window — and, here, what a closed window
+                        leaves behind when the visitor took no code: the offer stays a press away.
+                    </p>
+                </div>
+                <div class="settings">
+                    <div class="setting">
+                        <span>Edge</span>
+                        <div class="choice" role="group" aria-label="Edge" data-set="tSide">
+                            <button type="button" data-value="right">Right</button>
+                            <button type="button" data-value="left">Left</button>
+                        </div>
+                    </div>
+                    <div class="setting">
+                        <span>Opens</span>
+                        <div class="choice" role="group" aria-label="Opens" data-set="tOpens">
+                            <button type="button" data-value="signup">The sign-up code</button>
+                            <button type="button" data-value="wheel">The wheel</button>
+                            <button type="button" data-value="scratch">The scratch card</button>
+                        </div>
+                    </div>
+                    <div class="setting">
+                        <span>Closed with no code</span>
+                        <div class="choice" role="group" aria-label="Closed with no code" data-set="tAfter">
+                            <button type="button" data-value="tab">Leaves a tab</button>
+                            <button type="button" data-value="none">Leaves nothing</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="actions">
+                    <button type="button" class="button" data-show-tab>Show the tab</button>
+                    <button type="button" class="button secondary" data-remove-tab>Take it away</button>
+                </div>
+                <p class="note">
+                    Pressed, the tab opens its window and goes; its × takes it away. One tab at a time here — a new
+                    one takes the old one's place.
+                </p>
+                <pre><code>import { openSignup, showTab } from "@plusguard/promo";
+
+openSignup({
+    // …
+    onClose: (result) => {
+        if (!result) showTab({ id: "offer", label: "10% off", onOpen: () => openSignup(/* … */) });
+    },
+});</code></pre>
+            </article>
+
             <section>
                 <h2>Scenarios</h2>
                 <p>
@@ -400,17 +505,17 @@ openSignup({
         </main>
 
         <script type="module">
-            import { openWheel, openSignup, forgetPromo } from "https://cdn.jsdelivr.net/npm/@plusguard/promo@0.3.0/dist/index.js";
+            import { openWheel, openSignup, openScratch, showTab, forgetPromo } from "https://cdn.jsdelivr.net/npm/@plusguard/promo@0.4.0/dist/index.js";
 
             // --- What the windows say, in both languages. ---
             const FORMATS = {
                 wheel: { tr: "Çark", en: "Wheel", ready: true },
-                scratch: { tr: "Kazı kartı", en: "Scratch cards" },
+                scratch: { tr: "Kazı kartı", en: "Scratch cards", ready: true },
                 gift: { tr: "Hediye kutusu", en: "Gift boxes" },
                 signup: { tr: "Form karşılığı kod", en: "Sign-up code", ready: true },
                 products: { tr: "Kupon + ürünler", en: "Coupon + products" },
                 corner: { tr: "Köşe kartı", en: "Corner card" },
-                tab: { tr: "Kenar sekmesi", en: "Side tab" },
+                tab: { tr: "Kenar sekmesi", en: "Side tab", ready: true },
                 countdown: { tr: "Geri sayım", en: "Countdown" },
                 bar: { tr: "Üst şerit", en: "Top bar" },
                 shipping: { tr: "Kargo çubuğu", en: "Free-shipping bar" },
@@ -425,6 +530,7 @@ openSignup({
                     en: ["First visit", "Someone new to the store; after a few seconds, or once part of the page is scrolled."],
                     formats: ["wheel", "signup", "scratch", "tab"],
                     wheel: ["Çark Çevir, İndirimi Kazan!", "Spin the wheel, win a discount!"],
+                    scratch: [["Kazı, kazan!", "Kartı kazı, altındaki indirim senin."], ["Scratch and win!", "Scratch the card — the discount under it is yours."]],
                     signup: [["%10 indirim", "İlk siparişine özel", "E-postanı bırak, kodun hemen gelsin."], ["10% off", "On your first order", "Leave your e-mail and get your code now."]],
                 },
                 {
@@ -440,13 +546,34 @@ openSignup({
                     en: ["About to leave", "On a computer the pointer heads for the top of the browser; on a phone, a quick scroll up or leaving the tab."],
                     formats: ["wheel", "signup", "scratch"],
                     wheel: ["Gitmeden bir çevir", "One spin before you go"],
+                    scratch: [["Gitmeden bir kazı", "Kartın altında bir hediye var."], ["One scratch before you go", "There is a gift under the card."]],
                     signup: [["%15 indirim", "Gitmeden önce", "Bu kod yalnız bugün geçerli."], ["15% off", "Before you go", "This code works today only."]],
+                },
+                {
+                    id: "added",
+                    tr: ["Sepete ekleme", "Ürün sepete eklendiği an; sepet çekmecesi açılırken ya da hemen ardından."],
+                    en: ["Added to cart", "The moment an item goes in the cart; as the cart drawer opens, or just after."],
+                    formats: ["shipping", "products", "corner"],
                 },
                 {
                     id: "cart",
                     tr: ["Sepetten vazgeçme", "Sepette ürün varken çıkmak üzere, sepet sayfasından ayrılıyor ya da ürün siliyor."],
                     en: ["Leaving a full cart", "Items in the cart and about to leave, leaving the cart page, or removing an item."],
                     formats: ["products", "tab", "countdown"],
+                    signup: [["%5 indirim", "Sepetin seni bekliyor", "Siparişini şimdi tamamla, %5 bizden."], ["5% off", "Your cart is waiting", "Finish your order now and take 5% off."]],
+                },
+                {
+                    id: "checkout",
+                    tr: ["Ödeme sayfasından çıkış", "Ödeme adımında ayrılmak üzere — burada indirimden çok güven işe yarar: kargo, iade, güvenli ödeme."],
+                    en: ["Leaving the checkout", "About to leave the payment step — trust works better than a discount here: shipping, returns, safe payment."],
+                    formats: ["notice", "corner"],
+                },
+                {
+                    id: "coupon",
+                    tr: ["Kupon kodu arayan", "Ödemede kupon alanına yanlış kod yazıyor ya da alanı açıp boş bırakıyor."],
+                    en: ["Looking for a coupon", "Types a wrong code in the coupon field at checkout, or opens it and leaves it empty."],
+                    formats: ["signup", "corner"],
+                    signup: [["%10 indirim", "Geçerli bir kodun yok mu?", "E-postanı bırak, sana özel kod hemen gelsin."], ["10% off", "No code that works?", "Leave your e-mail and get one of your own now."]],
                 },
                 {
                     id: "back",
@@ -462,6 +589,13 @@ openSignup({
                     signup: [["%10 indirim", "İncelediğin üründe", "Kodu sepette kullan."], ["10% off", "On the product you are looking at", "Use the code in your cart."]],
                 },
                 {
+                    id: "favourite",
+                    tr: ["Favorilere ekleyen", "Bir ürünü favorilerine ekledi."],
+                    en: ["Adds to favourites", "Saves an item to their favourites."],
+                    formats: ["signup"],
+                    signup: [["Haber verelim", "Favorin indirime girince", "E-postanı bırak, fiyatı düşünce ilk sen bil — bir de kod bizden."], ["We'll tell you", "When your favourite goes on sale", "Leave your e-mail, be the first to know when the price drops — and take a code."]],
+                },
+                {
                     id: "threshold",
                     tr: ["Sepet tutarı eşiği", "Ücretsiz kargoya ya da bir sonraki indirime kalan tutar."],
                     en: ["Close to a cart threshold", "What is left to free shipping or to the next discount."],
@@ -475,6 +609,13 @@ openSignup({
                     wheel: ["Hâlâ karar veremedin mi?", "Still deciding?"],
                 },
                 {
+                    id: "browsing",
+                    tr: ["Birkaç sayfa gezen", "3–4 ürüne baktı ama sepete bir şey koymadı — ilk gelişten daha ilgili."],
+                    en: ["Browsing a while", "Looked at three or four items but put nothing in the cart — keener than a first visit."],
+                    formats: ["wheel", "tab"],
+                    wheel: ["Beğendiğin bir şey var mı? Bir çevir", "Seen something you like? Take a spin"],
+                },
+                {
                     id: "utm",
                     tr: ["Kampanya linkinden gelen", "Reklam, e-posta ya da sosyal medya bağlantısından (UTM) geliyor."],
                     en: ["From a campaign link", "Arrives from an ad, an e-mail or a social post (UTM)."],
@@ -486,6 +627,8 @@ openSignup({
                     tr: ["Tarih aralığı", "Black Friday, yıl sonu — bitince kendiliğinden kapanır."],
                     en: ["A date range", "Black Friday, the end of the year — closes by itself when it is over."],
                     formats: ["bar", "countdown", "scratch", "gift"],
+                    scratch: [["Black Friday kartı", "Üç aynısı gelirse indirim senin."], ["The Black Friday card", "Three of a kind and the discount is yours."]],
+                    tiles: 3,
                 },
                 {
                     id: "device",
@@ -502,6 +645,14 @@ openSignup({
                     formats: ["signup", "wheel"],
                     wheel: ["Üye ol, çarkı çevir", "Sign up and spin the wheel"],
                     signup: [["150 TL", "Üye olana hoş geldin hediyesi", "Hesabını aç, kodun hemen gelsin."], ["₺150", "A welcome gift for signing up", "Open your account and get your code now."]],
+                },
+                {
+                    id: "after",
+                    tr: ["Sipariş sonrası", "Teşekkür sayfası: bir sonraki siparişe kod ya da arkadaşını getir, ikiniz de kazanın."],
+                    en: ["After an order", "The thank-you page: a code for the next order, or bring a friend and you both win."],
+                    formats: ["signup", "scratch"],
+                    signup: [["%15 indirim", "Bir sonraki siparişine", "Arkadaşını getir, ikiniz de %15 kazanın."], ["15% off", "On your next order", "Bring a friend and you both get 15% off."]],
+                    scratch: [["Teşekkürler! Bir kart da bizden", "Kazı, bir sonraki siparişindeki indirimini gör."], ["Thank you! A card from us", "Scratch it to see your discount on your next order."]],
                 },
             ];
 
@@ -531,7 +682,7 @@ openSignup({
                     etk: "Kampanya ve indirimlerden e-posta, SMS ve WhatsApp ile haberdar olmak istiyorum.",
                     decline: "Hayır, indirim istemiyorum",
                     ready: ["Kodun hazır!", "500 TL ve üzeri alışverişlerde geçerli."],
-                    labels: { close: "Kapat", spin: "Çevir", spinning: "Çark dönüyor…", claim: "Kodumu göster", claiming: "Bir saniye…", email: "E-posta", copy: "Kopyala", copied: "Kopyalandı", continue: "Alışverişe devam et", error: "Bir sorun oldu, tekrar dener misin?" },
+                    labels: { close: "Kapat", spin: "Çevir", spinning: "Çark dönüyor…", claim: "Kodumu göster", claiming: "Bir saniye…", start: "Kartımı al", starting: "Bir saniye…", scratch: "Kazımak için sürükle", revealAll: "Hepsini aç", email: "E-posta", copy: "Kopyala", copied: "Kopyalandı", continue: "Alışverişe devam et", error: "Bir sorun oldu, tekrar dener misin?" },
                 },
                 en: {
                     text: "Today might be your lucky day.",
@@ -565,7 +716,7 @@ openSignup({
 
             // --- Settings: kept in this browser. ---
             const KEY = "pg-example-promo";
-            const defaults = { lang: "tr", layout: "side", asks: "phone", logo: "logo", sLayout: "modal", sAsks: "email", sImage: "image" };
+            const defaults = { lang: "tr", layout: "side", asks: "phone", logo: "logo", sLayout: "modal", sAsks: "email", sImage: "image", xLayout: "modal", xTiles: "one", xAsks: "email", tSide: "right", tOpens: "signup", tAfter: "tab" };
             let s = { ...defaults };
             try {
                 s = { ...defaults, ...JSON.parse(localStorage.getItem(KEY) || "{}") };
@@ -620,6 +771,7 @@ openSignup({
                         { name: "etk", html: t.etk },
                     ],
                     labels: t.labels,
+                    onClose: (r) => left(r, "wheel", scenario),
                     spin: async () => {
                         await new Promise((r) => setTimeout(r, 400));
                         const p = pick();
@@ -647,6 +799,7 @@ openSignup({
                     ],
                     decline: t.decline,
                     labels: t.labels,
+                    onClose: (r) => left(r, "signup", scenario),
                     submit: async () => {
                         await new Promise((r) => setTimeout(r, 400));
                         return { title: t.ready[0], text: t.ready[1], code: code() };
@@ -654,7 +807,64 @@ openSignup({
                 });
             }
 
-            const show = { wheel: showWheel, signup: showSignup };
+            function showScratch(scenario) {
+                const t = TEXT[s.lang];
+                const [title, text] = scenario.scratch[s.lang === "tr" ? 0 : 1];
+                const tiles = scenario.tiles ?? (s.xTiles === "three" ? 3 : 1);
+                const label = (p) => p[s.lang][0].replace("\n", " ");
+                const asks = s.xAsks === "email";
+                openScratch({
+                    id: "example-scratch-" + scenario.id,
+                    layout: s.xLayout,
+                    tiles,
+                    title,
+                    text,
+                    fields: asks ? [{ name: "email", label: t.email, type: "email" }] : [],
+                    consents: asks
+                        ? [
+                              { name: "kvkk", html: t.kvkk, required: true },
+                              { name: "etk", html: t.etk },
+                          ]
+                        : [],
+                    labels: t.labels,
+                    onClose: (r) => left(r, "scratch", scenario),
+                    scratch: async () => {
+                        await new Promise((r) => setTimeout(r, 400));
+                        const p = pick();
+                        // Three to match: a win, three alike; no win, three apart.
+                        const reveal =
+                            tiles > 1 && p.lose
+                                ? PRIZES.filter((x) => !x.lose)
+                                      .sort(() => Math.random() - 0.5)
+                                      .slice(0, tiles)
+                                      .map(label)
+                                : label(p);
+                        return { title: p[s.lang][1], text: p[s.lang][2], code: p.lose ? undefined : code(), reveal };
+                    },
+                });
+            }
+
+            const show = { wheel: showWheel, signup: showSignup, scratch: showScratch, tab: (sc) => leaveTab(sc.signup ? "signup" : "wheel", sc) };
+
+            // The side tab: the offer, or a word for the window it opens.
+            const TAB = { wheel: ["Çarkı çevir", "Spin the wheel"], scratch: ["Kartını kazı", "Scratch your card"] };
+            let tab = null;
+            function leaveTab(kind, scenario) {
+                const i = s.lang === "tr" ? 0 : 1;
+                tab = showTab({
+                    id: "example-tab",
+                    label: kind === "signup" ? scenario.signup[i][0] : TAB[kind][i],
+                    side: s.tSide,
+                    labels: TEXT[s.lang].labels,
+                    onOpen: () => show[kind](scenario),
+                });
+            }
+            // Closed without a code: the offer waits on the edge.
+            function left(result, kind, scenario) {
+                if (!result && s.tAfter === "tab") leaveTab(kind, scenario);
+            }
+            document.querySelector("[data-show-tab]").addEventListener("click", () => leaveTab(s.tOpens, SCENARIOS[0]));
+            document.querySelector("[data-remove-tab]").addEventListener("click", () => tab?.remove());
 
             // --- The table. ---
             const tbody = document.querySelector("[data-scenarios]");

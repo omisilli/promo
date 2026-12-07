@@ -4,8 +4,8 @@ Campaign formats for a store — a wheel, scratch cards, sign-up codes, exit
 and back-button offers, corner cards and side tabs — with a table of when
 to show each. No dependencies.
 
-The formats come one by one. Ready: **the wheel** and **the sign-up
-code**.
+The formats come one by one. Ready: **the wheel**, **the sign-up code**,
+**the scratch card** and **the side tab**.
 
 ```sh
 npm install @plusguard/promo
@@ -41,9 +41,9 @@ openWheel({
 ### Without a build step
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/promo@0.3.0/index.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/promo@0.4.0/index.css" />
 <script type="module">
-    import { openWheel, openSignup } from "https://cdn.jsdelivr.net/npm/@plusguard/promo@0.3.0/dist/index.js";
+    import { openWheel, openSignup, openScratch, showTab } from "https://cdn.jsdelivr.net/npm/@plusguard/promo@0.4.0/dist/index.js";
     openWheel({ /* … */ });
 </script>
 ```
@@ -62,15 +62,21 @@ each format that is ready.
 | First visit | after a few seconds, or part of the page scrolled | wheel, sign-up code, scratch cards, side tab |
 | Returning visitor | has been here, has no code yet | wheel, corner card |
 | About to leave | the pointer heads for the browser's top; on a phone, a quick scroll up or leaving the tab | wheel, sign-up code, scratch cards |
+| Added to cart | the moment an item goes in; as the cart drawer opens | free-shipping bar, coupon + products, corner card |
 | Leaving a full cart | about to leave, leaving the cart page, removing an item | coupon + products, side tab, countdown |
+| Leaving the checkout | about to leave the payment step — trust over a discount: shipping, returns, safe payment | announcement, corner card |
+| Looking for a coupon | a wrong code in the coupon field, or the field opened and left empty | sign-up code, corner card |
 | Back button from an ad | after the visitor has touched the page — browsers skip a history entry added without a tap | coupon + products |
 | Looking at a product | stays on it, or comes back to it | sign-up code, corner card |
+| Adds to favourites | saves an item — "we'll tell you when it goes on sale" | sign-up code |
 | Close to a cart threshold | what is left to free shipping or the next discount | free-shipping bar, announcement |
 | Idle | nothing touched for a while | wheel, corner card |
+| Browsing a while | three or four items seen, nothing in the cart | wheel, side tab |
 | From a campaign link | arrives with UTM from an ad, an e-mail, a post | wheel, announcement |
 | A date range | Black Friday, the end of the year | top bar, countdown, scratch cards, gift boxes |
 | Device | a sheet on a phone; a QR for the app on a computer | wheel, app + QR |
 | Not signed in | a visitor without an account | sign-up code, wheel |
+| After an order | the thank-you page: a code for the next order, or bring a friend | sign-up code, scratch cards |
 
 Every scenario needs a limit too: how often in a visit, how many days
 after a close, never again after an order.
@@ -168,6 +174,86 @@ openSignup({
 | `decline` | the words of the link that closes it | none |
 | `id`, `title`, `text`, `fields`, `consents`, `button`, `labels`, `onResult`, `onClose` | as for the wheel | |
 
+## The scratch card
+
+A card to scratch with a finger or the mouse: one tile, or three to match.
+Half the foil off, the rest fades by itself.
+
+```ts
+import { openScratch } from "@plusguard/promo";
+
+openScratch({
+    id: "black-friday",
+    tiles: 3,
+    title: "Three of a kind and the discount is yours",
+    fields: [{ name: "email", label: "E-mail", type: "email" }],
+    scratch: (values) =>
+        fetch("/api/scratch", { method: "POST", body: JSON.stringify(values) }).then((r) => r.json()),
+});
+```
+
+- **The site decides what is under the foil** — before the card shows.
+  `scratch` gets the form's values (with no `fields` and no `consents`, the
+  form is just the button) and answers `{ title, text?, code?, reveal }`:
+  `reveal` is the text under the foil — one for every tile, or a list, one
+  each. Three alike is a win: the site sends three alike with a code, or
+  three apart without one.
+- **A canvas foil.** The pointer wipes it; touch too, the page does not
+  scroll under the finger. "Reveal it all" opens it from the keyboard, or
+  for anyone who would rather not scratch.
+- **Remembered** like the others: opened again, the card shows scratched,
+  with its code under it.
+- **Two layouts:** `"modal"` and `"sheet"`; on a narrow screen, a sheet.
+
+| Option | | Default |
+|---|---|---|
+| `scratch` | `(values) => result`, or a promise of one — the site's answer | — |
+| `layout` | `"modal"` or `"sheet"` | `"modal"` |
+| `tiles` | `1`, or how many to match | `1` |
+| `clear` | how much foil comes off before the rest goes, 0–1 | `0.5` |
+| `id`, `title`, `text`, `fields`, `consents`, `button`, `labels`, `onResult`, `onClose` | as for the wheel | |
+
+## The side tab
+
+A word on the edge of the screen — "10% off" — that opens a window when
+pressed. Often what a closed window leaves behind: the visitor closed the
+sign-up without a code, and the offer waits on the edge.
+
+```ts
+import { openSignup, showTab } from "@plusguard/promo";
+
+function offer() {
+    openSignup({
+        // …
+        onClose: (result) => {
+            if (!result) showTab({ id: "offer", label: "10% off", onOpen: offer });
+        },
+    });
+}
+```
+
+- Read bottom to top on either edge; a small × takes it away.
+- **Pressed, it goes** and opens its window (`removeOnOpen: false` keeps
+  it).
+- **One for each `id`:** a second tab with the same id takes the first
+  one's place. Several ids, several tabs — set `top` to keep them apart.
+- Not remembered: whether it comes back on the next page is the site's
+  call, like every scenario.
+
+| Option | | Default |
+|---|---|---|
+| `label` | the words on it | — |
+| `onOpen` | what a press does | — |
+| `id` | one tab for each | a new one |
+| `side` | `"right"` or `"left"` | `"right"` |
+| `top` | where along the edge, as CSS | `"50%"` |
+| `removeOnOpen` | pressed, the tab goes | `true` |
+| `closable` | a × to take it away | `true` |
+| `onDismiss` | after the × | — |
+| `labels` | `close`, read out on the × | English |
+
+`showTab` returns `{ element, remove }`.
+
 ## Labels
 
 The words every window uses, in English unless given:
@@ -178,9 +264,12 @@ The words every window uses, in English unless given:
 | `spin`, `spinning` | the wheel's button, and while it turns | `Spin`, `Spinning…` |
 | `claim`, `claiming` | the sign-up button, and while it waits | `Show my code`, `One moment…` |
 | `email` | the sign-up's e-mail field, when it has no `fields` | `E-mail` |
+| `start`, `starting` | the scratch card's button, and while it waits | `Get my card`, `One moment…` |
+| `scratch` | on the foil | `Scratch here` |
+| `revealAll` | under the card | `Reveal it all` |
 | `copy`, `copied` | the code's button | `Copy`, `Copied` |
 | `continue` | under the result | `Continue shopping` |
-| `error` | when `spin` or `submit` fails | `Something went wrong. Please try again.` |
+| `error` | when `spin`, `submit` or `scratch` fails | `Something went wrong. Please try again.` |
 
 ## CSS
 
@@ -197,22 +286,27 @@ Every window, set on `:root` or `.pg-promo`:
 | `--pg-promo-close-bg`, `--pg-promo-close-ink` | the close button | `#18181b`, `#fff` |
 | `--pg-promo-code-bg`, `--pg-promo-code-line` | the code ticket | `#e4e4e7`, `#71717a` |
 | `--pg-promo-error` | the form's error | `#dc2626` |
-| `--pg-promo-offer` | the sign-up's offer | `#d9480f` |
+| `--pg-promo-offer` | the sign-up's offer, the scratch card's prize | `#d9480f` |
+| `--pg-promo-scratch-card`, `--pg-promo-scratch-bg` | the scratch card, under its foil | `#f39c1f`, `#fff` |
+| `--pg-promo-tab-bg`, `--pg-promo-tab-ink`, `--pg-promo-tab-radius` | the side tab | `#18181b`, `#fff`, `0.75rem` |
+| `--pg-promo-tab-top` | where along the edge (set by `top`) | `50%` |
+| `--pg-promo-z` | the side tab above the page | `2147482000` |
+| `--pg-promo-foil`, `--pg-promo-foil-shine`, `--pg-promo-foil-ink` | the foil and its words | `#b4b4bd`, `#ececf1`, `#52525b` |
 | `--pg-promo-wheel-a`, `-b`, `-c` | the slices in turn (`c`: an odd last one) | `#f39c1f`, `#fff`, `#fbd38d` |
 | `--pg-promo-wheel-a-ink`, `-b-ink`, `-c-ink` | their words | `#18181b` |
 | `--pg-promo-wheel-rim`, `--pg-promo-wheel-peg`, `--pg-promo-wheel-hub` | the edge, the pegs, the middle | `#fff`, `rgb(0 0 0 / 0.18)`, `#fff` |
 | `--pg-promo-wheel-pointer-color`, `--pg-promo-wheel-won` | the pointer, the prize's outline | `#fff` |
 
 The window carries `data-pg-promo-layout`, `data-pg-promo-shape` (the
-layout it has now) and `data-pg-promo-state` (`working`, `result`) for
+layout it has now) and `data-pg-promo-state` (`working`, `scratching`, `result`) for
 your own styles; a sign-up with a picture, `data-pg-promo-image`. The
 wheel's logo and the sign-up's picture sit in a `pg-imageGroup` box.
 
 ## Examples
 
 [`examples/static`](examples/static) — open `index.html` by
-double-clicking; the package comes from jsDelivr. The wheel and the
-sign-up code with every setting, and the table of scenarios — Turkish and English — with a button
+double-clicking; the package comes from jsDelivr. The wheel, the
+sign-up code, the scratch card and the side tab with every setting, and the table of scenarios — Turkish and English — with a button
 for each format that is ready. The windows speak Turkish or English.
 
 [`examples/react/Example.tsx`](examples/react/Example.tsx) — the same

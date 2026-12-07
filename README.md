@@ -2,14 +2,160 @@
 
 Campaign formats for a store — a wheel, scratch cards, sign-up codes, exit
 and back-button offers, corner cards and side tabs — with a table of when
-to show each.
+to show each. No dependencies.
 
-**Being built.** This first release only reserves the name on npm; the
-formats come one by one.
+The formats come one by one. Ready: **the wheel**.
 
 ```sh
 npm install @plusguard/promo
 ```
+
+```ts
+import { openWheel } from "@plusguard/promo";
+import "@plusguard/promo/index.css";
+
+openWheel({
+    id: "first-visit",
+    layout: "side",
+    title: "Spin the wheel, win a discount!",
+    segments: [
+        { id: "p4", label: "4%" },
+        { id: "tl350", label: "₺350" },
+        { id: "ship", label: "Free\nshipping" },
+        // …
+    ],
+    fields: [
+        { name: "name", label: "Full name" },
+        { name: "phone", label: "Phone", type: "tel" },
+    ],
+    consents: [
+        { name: "privacy", html: 'I have read the <a href="/privacy">privacy notice</a>.', required: true },
+        { name: "news", html: "Send me campaigns by e-mail and SMS." },
+    ],
+    spin: (values) =>
+        fetch("/api/wheel", { method: "POST", body: JSON.stringify(values) }).then((r) => r.json()),
+});
+```
+
+### Without a build step
+
+```html
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/promo@0.2.0/index.css" />
+<script type="module">
+    import { openWheel } from "https://cdn.jsdelivr.net/npm/@plusguard/promo@0.2.0/dist/index.js";
+    openWheel({ /* … */ });
+</script>
+```
+
+## Formats and scenarios
+
+A **format** is how a campaign looks: a wheel, a scratch card, a corner
+card. A **scenario** is when it shows, and to whom: a first visit, a cart
+left behind, a visitor from an ad pressing back. They are apart — the
+package draws the formats; when to open one is the site's call. The
+example's table pairs them, in Turkish and in English, with a button for
+each format that is ready.
+
+| Scenario | When | Formats |
+|---|---|---|
+| First visit | after a few seconds, or part of the page scrolled | wheel, sign-up code, scratch cards, side tab |
+| Returning visitor | has been here, has no code yet | wheel, corner card |
+| About to leave | the pointer heads for the browser's top; on a phone, a quick scroll up or leaving the tab | wheel, sign-up code, scratch cards |
+| Leaving a full cart | about to leave, leaving the cart page, removing an item | coupon + products, side tab, countdown |
+| Back button from an ad | after the visitor has touched the page — browsers skip a history entry added without a tap | coupon + products |
+| Looking at a product | stays on it, or comes back to it | sign-up code, corner card |
+| Close to a cart threshold | what is left to free shipping or the next discount | free-shipping bar, announcement |
+| Idle | nothing touched for a while | wheel, corner card |
+| From a campaign link | arrives with UTM from an ad, an e-mail, a post | wheel, announcement |
+| A date range | Black Friday, the end of the year | top bar, countdown, scratch cards, gift boxes |
+| Device | a sheet on a phone; a QR for the app on a computer | wheel, app + QR |
+| Not signed in | a visitor without an account | sign-up code, wheel |
+
+Every scenario needs a limit too: how often in a visit, how many days
+after a close, never again after an order.
+
+## The wheel
+
+- **The site decides where it stops.** `spin` gets the form's values and
+  answers with the prize: `{ segment, title, text?, code? }`. The wheel
+  turns to that segment, then shows the title, the text and the code with
+  a Copy button. A wheel that picked in the browser would hand its codes
+  to anyone who opens the console — so the server picks, and keeps one
+  code per phone or e-mail.
+- **One spin.** With an `id`, the result is kept in this browser
+  (localStorage, `pg-promo`): opened again, the wheel stands on the prize
+  and shows the same code. `forgetPromo(id)` forgets one; `forgetPromo()`
+  all of them; `getPromoResult(id)` reads one.
+- **Three layouts.** `"side"` — a panel from the left, half the wheel at
+  its edge, the form beside it · `"modal"` — in the middle, the wheel
+  beside the form · `"sheet"` — from the bottom, the wheel above. On a
+  narrow screen (under 40rem) every layout is a sheet.
+- **A form the browser checks.** Required fields and the required consent
+  are checked before the spin, in the browser's own words. A consent for
+  commercial messages stays optional and unticked, as the law wants.
+- **A window, the page still.** A `<dialog>`: Escape, the close button or
+  a click outside shuts it; the page under it does not scroll, with Lenis
+  too (give Lenis `autoToggle: true`). One promo window at a time.
+- **Reduced motion:** a short turn, no slide.
+
+### Options
+
+| Option | | Default |
+|---|---|---|
+| `segments` | the slices, clockwise: `id`, `label` (`"\n"` breaks it), and their own `color` and `ink` | — |
+| `spin` | `(values) => result`, or a promise of one — the site's answer | — |
+| `id` | remembers the result under this name | none |
+| `layout` | `"side"`, `"modal"` or `"sheet"` | `"side"` |
+| `title`, `text` | above the form | none |
+| `fields` | `name`, `label`, `type` (`text`, `email`, `tel`), `placeholder`, `required` (default true), `pattern`, `autocomplete` | none |
+| `consents` | `name`, `html` (the site's text, links in it), `required` (default false) | none |
+| `button` | the button's word | `labels.spin` |
+| `logo` | an image in the middle of the wheel | none |
+| `duration` | how long it turns, in ms | `5000` (`600` reduced) |
+| `labels` | `close`, `spin`, `spinning`, `copy`, `copied`, `continue`, `error` | English |
+| `onResult` | `(result) => …` once it stops | — |
+| `onClose` | `(result or null) => …` | — |
+
+`openWheel` returns `{ dialog, close }`. In React, keep it and close it
+when the component goes.
+
+The values `spin` gets: each field's `name` with its text, each consent's
+`name` with `true` or `false`. If `spin` throws, the form says
+`labels.error` and the visitor can try again.
+
+### CSS
+
+Set on `:root` or `.pg-promo`:
+
+| Property | | Default |
+|---|---|---|
+| `--pg-promo-bg`, `--pg-promo-fg`, `--pg-promo-muted` | the window | `#f4f4f5`, `#18181b`, `#52525b` |
+| `--pg-promo-accent`, `--pg-promo-accent-ink` | the button | `#3f3f46`, `#fff` |
+| `--pg-promo-line`, `--pg-promo-field-bg`, `--pg-promo-field-radius` | the fields | `#e4e4e7`, `#fff`, `999px` |
+| `--pg-promo-radius` | the modal's and the sheet's corners | `1.5rem` |
+| `--pg-promo-side-width` | the side panel | `56rem` |
+| `--pg-promo-backdrop`, `--pg-promo-blur` | behind it | `rgb(0 0 0 / 0.45)`, `6px` |
+| `--pg-promo-close-bg`, `--pg-promo-close-ink` | the close button | `#18181b`, `#fff` |
+| `--pg-promo-code-bg`, `--pg-promo-code-line` | the code ticket | `#e4e4e7`, `#71717a` |
+| `--pg-promo-error` | the form's error | `#dc2626` |
+| `--pg-promo-wheel-a`, `-b`, `-c` | the slices in turn (`c`: an odd last one) | `#f39c1f`, `#fff`, `#fbd38d` |
+| `--pg-promo-wheel-a-ink`, `-b-ink`, `-c-ink` | their words | `#18181b` |
+| `--pg-promo-wheel-rim`, `--pg-promo-wheel-peg`, `--pg-promo-wheel-hub` | the edge, the pegs, the middle | `#fff`, `rgb(0 0 0 / 0.18)`, `#fff` |
+| `--pg-promo-wheel-pointer-color`, `--pg-promo-wheel-won` | the pointer, the prize's outline | `#fff` |
+
+The window carries `data-pg-promo-layout`, `data-pg-promo-shape` (the
+layout it has now) and `data-pg-promo-state` (`spinning`, `result`) for
+your own styles. The logo sits in a `pg-imageGroup` box.
+
+## Examples
+
+[`examples/static`](examples/static) — open `index.html` by
+double-clicking; the package comes from jsDelivr. The wheel with every
+setting, and the table of scenarios — Turkish and English — with a button
+for each format that is ready. The windows speak Turkish or English.
+
+[`examples/react/Example.tsx`](examples/react/Example.tsx) — the same
+page in React.
 
 ## License
 

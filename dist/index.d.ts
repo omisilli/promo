@@ -1,1 +1,84 @@
-export declare const VERSION = "0.1.0";
+export declare const VERSION = "0.2.0";
+export type PromoField = {
+    /** The key in the values `spin` receives. */
+    name: string;
+    /** Read out by screen readers; the placeholder too, unless one is given. */
+    label: string;
+    type?: "text" | "email" | "tel";
+    placeholder?: string;
+    /** Default true. */
+    required?: boolean;
+    /** A regular expression the value must match, as the HTML attribute. */
+    pattern?: string;
+    autocomplete?: string;
+};
+export type PromoConsent = {
+    name: string;
+    /** The site's own text, as HTML — so it can carry links. */
+    html: string;
+    /** Default false: a box for commercial messages must stay optional. */
+    required?: boolean;
+};
+export type WheelSegment = {
+    id: string;
+    /** On the wheel; "\n" breaks the line. */
+    label: string;
+    /** The slice's own colours; by default the two of the wheel, in turn. */
+    color?: string;
+    ink?: string;
+};
+export type PromoResult = {
+    /** The segment the wheel lands on. */
+    segment: string;
+    title: string;
+    text?: string;
+    /** The code to copy. None: a result without one — "next time". */
+    code?: string;
+};
+export type PromoValues = Record<string, string | boolean>;
+declare const LABELS: {
+    close: string;
+    spin: string;
+    spinning: string;
+    copy: string;
+    copied: string;
+    continue: string;
+    error: string;
+};
+export type WheelOptions = {
+    segments: WheelSegment[];
+    /** Asks the site where the wheel stops — the values of the form in. */
+    spin: (values: PromoValues) => PromoResult | Promise<PromoResult>;
+    /** Remembers the result in this browser under this name. */
+    id?: string;
+    /**
+     * "side": a panel from the left, half the wheel showing at its edge ·
+     * "modal": in the middle, the wheel beside the form · "sheet": from the
+     * bottom, the wheel above. On a narrow screen every one is a sheet.
+     */
+    layout?: "side" | "modal" | "sheet";
+    title?: string;
+    text?: string;
+    fields?: PromoField[];
+    consents?: PromoConsent[];
+    /** The button's word; labels.spin by default. */
+    button?: string;
+    /** An image in the middle of the wheel — the store's logo. */
+    logo?: string;
+    /** How long the wheel turns, in ms. Default 5000; 600 for reduced motion. */
+    duration?: number;
+    labels?: Partial<typeof LABELS>;
+    onResult?: (result: PromoResult) => void;
+    onClose?: (result: PromoResult | null) => void;
+};
+export type PromoHandle = {
+    dialog: HTMLDialogElement;
+    close: () => void;
+};
+/** The result this browser was given for a wheel — null if none. */
+export declare function getPromoResult(id: string): PromoResult | null;
+/** Forgets one wheel's result, or — with no id — every one. */
+export declare function forgetPromo(id?: string): void;
+/** Opens a wheel; a window already open closes first. */
+export declare function openWheel(options: WheelOptions): PromoHandle;
+export {};

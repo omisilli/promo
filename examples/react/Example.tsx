@@ -1,0 +1,336 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { forgetPromo, openWheel, type PromoHandle } from "@plusguard/promo";
+import "@plusguard/promo/index.css";
+
+/*
+ * The static example's page, in React: the wheel's settings, and the table
+ * of scenarios with a button for each format that is ready. The same words,
+ * the same prizes; the page's own styles are the static example's.
+ *
+ * openWheel builds its own <dialog> on <body> — nothing to render. Keep the
+ * handle to close it when the component goes (a route change).
+ */
+
+type Lang = "tr" | "en";
+type Settings = { lang: Lang; layout: "side" | "modal" | "sheet"; asks: "phone" | "email"; logo: "logo" | "none" };
+
+// --- What the windows say, in both languages. ---
+const FORMATS: Record<string, { tr: string; en: string; ready?: boolean }> = {
+    wheel: { tr: "Çark", en: "Wheel", ready: true },
+    scratch: { tr: "Kazı kartı", en: "Scratch cards" },
+    gift: { tr: "Hediye kutusu", en: "Gift boxes" },
+    signup: { tr: "Form karşılığı kod", en: "Sign-up code" },
+    products: { tr: "Kupon + ürünler", en: "Coupon + products" },
+    corner: { tr: "Köşe kartı", en: "Corner card" },
+    tab: { tr: "Kenar sekmesi", en: "Side tab" },
+    countdown: { tr: "Geri sayım", en: "Countdown" },
+    bar: { tr: "Üst şerit", en: "Top bar" },
+    shipping: { tr: "Kargo çubuğu", en: "Free-shipping bar" },
+    notice: { tr: "Duyuru", en: "Announcement" },
+    app: { tr: "Uygulama + QR", en: "App + QR" },
+};
+
+type Scenario = {
+    id: string;
+    tr: [string, string];
+    en: [string, string];
+    formats: string[];
+    wheel?: [string, string];
+    layout?: Settings["layout"];
+};
+
+const SCENARIOS: Scenario[] = [
+    {
+        id: "first",
+        tr: ["İlk geliş", "Siteye ilk kez gelen; birkaç saniye sonra ya da sayfanın bir kısmı kaydırılınca."],
+        en: ["First visit", "Someone new to the store; after a few seconds, or once part of the page is scrolled."],
+        formats: ["wheel", "signup", "scratch", "tab"],
+        wheel: ["Çark Çevir, İndirimi Kazan!", "Spin the wheel, win a discount!"],
+    },
+    {
+        id: "returning",
+        tr: ["Geri dönen ziyaretçi", "Daha önce gelmiş, henüz kod almamış."],
+        en: ["Returning visitor", "Has been here before, and has no code yet."],
+        formats: ["wheel", "corner"],
+        wheel: ["Tekrar hoş geldin! Şansını dene", "Welcome back! Try your luck"],
+    },
+    {
+        id: "exit",
+        tr: ["Çıkış niyeti", "Masaüstünde fare tarayıcının üstüne gider; telefonda hızla yukarı kaydırır ya da sekmeden çıkar."],
+        en: ["About to leave", "On a computer the pointer heads for the top of the browser; on a phone, a quick scroll up or leaving the tab."],
+        formats: ["wheel", "signup", "scratch"],
+        wheel: ["Gitmeden bir çevir", "One spin before you go"],
+    },
+    {
+        id: "cart",
+        tr: ["Sepetten vazgeçme", "Sepette ürün varken çıkmak üzere, sepet sayfasından ayrılıyor ya da ürün siliyor."],
+        en: ["Leaving a full cart", "Items in the cart and about to leave, leaving the cart page, or removing an item."],
+        formats: ["products", "tab", "countdown"],
+    },
+    {
+        id: "back",
+        tr: ["Reklamdan gelip geri basma", "Reklamdan gelen geri tuşuna basıyor — sayfaya en az bir kez dokunmuş olmalı."],
+        en: ["Back button from an ad", "A visitor from an ad presses back — after touching the page at least once."],
+        formats: ["products"],
+    },
+    {
+        id: "product",
+        tr: ["Ürün inceleme", "Aynı ürüne bir süre bakıyor ya da ona tekrar dönüyor."],
+        en: ["Looking at a product", "Stays on a product for a while, or comes back to it."],
+        formats: ["signup", "corner"],
+    },
+    {
+        id: "threshold",
+        tr: ["Sepet tutarı eşiği", "Ücretsiz kargoya ya da bir sonraki indirime kalan tutar."],
+        en: ["Close to a cart threshold", "What is left to free shipping or to the next discount."],
+        formats: ["shipping", "notice"],
+    },
+    {
+        id: "idle",
+        tr: ["Hareketsizlik", "Bir süredir hiçbir şeye dokunmadı."],
+        en: ["Idle", "Has not touched anything for a while."],
+        formats: ["wheel", "corner"],
+        wheel: ["Hâlâ karar veremedin mi?", "Still deciding?"],
+    },
+    {
+        id: "utm",
+        tr: ["Kampanya linkinden gelen", "Reklam, e-posta ya da sosyal medya bağlantısından (UTM) geliyor."],
+        en: ["From a campaign link", "Arrives from an ad, an e-mail or a social post (UTM)."],
+        formats: ["wheel", "notice"],
+        wheel: ["Reklamdan gelene özel çark", "A wheel for our ad's visitors"],
+    },
+    {
+        id: "dates",
+        tr: ["Tarih aralığı", "Black Friday, yıl sonu — bitince kendiliğinden kapanır."],
+        en: ["A date range", "Black Friday, the end of the year — closes by itself when it is over."],
+        formats: ["bar", "countdown", "scratch", "gift"],
+    },
+    {
+        id: "device",
+        tr: ["Cihaz", "Telefonda alttan açılan sayfa; masaüstünde uygulama için QR."],
+        en: ["Device", "A sheet from the bottom on a phone; a QR for the app on a computer."],
+        formats: ["wheel", "app"],
+        wheel: ["Çark Çevir, İndirimi Kazan!", "Spin the wheel, win a discount!"],
+        layout: "sheet",
+    },
+    {
+        id: "guest",
+        tr: ["Üye olmayan", "Giriş yapmamış ziyaretçi."],
+        en: ["Not signed in", "A visitor without an account."],
+        formats: ["signup", "wheel"],
+        wheel: ["Üye ol, çarkı çevir", "Sign up and spin the wheel"],
+    },
+];
+
+// The prizes: the label on the wheel, what the result says, how often it
+// comes up. A real store decides this on its server.
+type Prize = { id: string; weight: number; tr: [string, string, string]; en: [string, string, string]; lose?: boolean };
+const PRIZES: Prize[] = [
+    { id: "p4", weight: 30, tr: ["%4", "Tebrikler! %4 indirim kazandınız", "800 TL ve üzeri alışverişlerde geçerli."], en: ["4%", "You won 4% off!", "On orders of ₺800 and more."] },
+    { id: "tl350", weight: 3, tr: ["350 TL", "Tebrikler! 350 TL indirim kazandınız", "3.000 TL ve üzeri alışverişlerde geçerli."], en: ["₺350", "You won ₺350 off!", "On orders of ₺3,000 and more."] },
+    { id: "p8", weight: 20, tr: ["%8", "Tebrikler! %8 indirim kazandınız", "1.000 TL ve üzeri alışverişlerde geçerli."], en: ["8%", "You won 8% off!", "On orders of ₺1,000 and more."] },
+    { id: "ship", weight: 15, tr: ["Kargo\nbedava", "Tebrikler! Kargo bizden", "Bir sonraki siparişinde kargo ücretsiz."], en: ["Free\nshipping", "Free shipping is yours!", "On your next order."] },
+    { id: "p20", weight: 2, tr: ["%20", "Tebrikler! %20 indirim kazandınız", "2.000 TL ve üzeri alışverişlerde geçerli."], en: ["20%", "You won 20% off!", "On orders of ₺2,000 and more."] },
+    { id: "tl150", weight: 8, tr: ["150 TL", "Tebrikler! 150 TL indirim kazandınız", "1.500 TL ve üzeri alışverişlerde geçerli."], en: ["₺150", "You won ₺150 off!", "On orders of ₺1,500 and more."] },
+    { id: "p10", weight: 12, tr: ["%10", "Tebrikler! %10 indirim kazandınız", "1.200 TL ve üzeri alışverişlerde geçerli."], en: ["10%", "You won 10% off!", "On orders of ₺1,200 and more."] },
+    { id: "none", weight: 10, tr: ["Bir dahaki\nsefere", "Bu sefer olmadı", "Bir sonraki kampanyada tekrar dene."], en: ["Next\ntime", "Not this time", "Try again in our next campaign."], lose: true },
+];
+
+const TEXT = {
+    tr: {
+        text: "Bugün şanslı gününde olabilirsin.",
+        button: "Çevir Kazan",
+        name: "Ad Soyad",
+        phone: "Cep telefonu",
+        phoneHint: "5xx xxx xx xx",
+        email: "E-posta",
+        kvkk: 'Paylaştığım bilgilerin KVKK kapsamında işlenmesine ilişkin <a href="#">Aydınlatma Metni</a>\'ni okudum.',
+        etk: "Kampanya ve indirimlerden e-posta, SMS ve WhatsApp ile haberdar olmak istiyorum.",
+        labels: { close: "Kapat", spin: "Çevir", spinning: "Çark dönüyor…", copy: "Kopyala", copied: "Kopyalandı", continue: "Alışverişe devam et", error: "Bir sorun oldu, tekrar dener misin?" },
+    },
+    en: {
+        text: "Today might be your lucky day.",
+        button: "Spin to win",
+        name: "Full name",
+        phone: "Phone",
+        phoneHint: "5xx xxx xx xx",
+        email: "E-mail",
+        kvkk: 'I have read the <a href="#">privacy notice</a> on how my details are used.',
+        etk: "Send me campaigns and discounts by e-mail, SMS and WhatsApp.",
+        labels: {},
+    },
+};
+
+// A small logo for the middle, drawn here.
+const LOGO =
+    "data:image/svg+xml," +
+    encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#f39c1f"/><text x="32" y="41" font-family="system-ui,sans-serif" font-size="26" font-weight="800" text-anchor="middle" fill="#fff">CS</text></svg>',
+    );
+
+// --- The site's server, played here: a prize by weight, a code. ---
+function pick() {
+    let n = Math.random() * PRIZES.reduce((t, p) => t + p.weight, 0);
+    return PRIZES.find((p) => (n -= p.weight) < 0) ?? PRIZES[0];
+}
+const code = () => Array.from({ length: 9 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 32)]).join("");
+
+// --- Settings: kept in this browser. ---
+const KEY = "pg-example-promo";
+const DEFAULTS: Settings = { lang: "tr", layout: "side", asks: "phone", logo: "logo" };
+
+function Choice<K extends keyof Settings>({ label, name, options, s, set }: { label: string; name: K; options: [Settings[K], string][]; s: Settings; set: (s: Settings) => void }) {
+    return (
+        <div className="setting">
+            <span>{label}</span>
+            <div className="choice" role="group" aria-label={label}>
+                {options.map(([value, text]) => (
+                    <button key={value} type="button" aria-pressed={s[name] === value} onClick={() => set({ ...s, [name]: value })}>
+                        {text}
+                    </button>
+                ))}
+            </div>
+        </div>
+    );
+}
+
+export default function PromoExample() {
+    const [s, setS] = useState<Settings>(DEFAULTS);
+    const open = useRef<PromoHandle | null>(null);
+
+    useEffect(() => {
+        try {
+            setS({ ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || "{}") });
+        } catch {}
+        // A route change takes the open wheel with it.
+        return () => open.current?.close();
+    }, []);
+
+    function set(next: Settings) {
+        setS(next);
+        try {
+            localStorage.setItem(KEY, JSON.stringify(next));
+        } catch {}
+    }
+
+    function showWheel(scenario: Scenario) {
+        const t = TEXT[s.lang];
+        const i = s.lang === "tr" ? 0 : 1;
+        open.current = openWheel({
+            id: "example-" + scenario.id,
+            layout: scenario.layout ?? s.layout,
+            title: scenario.wheel![i],
+            text: t.text,
+            button: t.button,
+            logo: s.logo === "logo" ? LOGO : undefined,
+            segments: PRIZES.map((p) => ({ id: p.id, label: p[s.lang][0] })),
+            fields:
+                s.asks === "phone"
+                    ? [
+                          { name: "name", label: t.name },
+                          { name: "phone", label: t.phone, placeholder: t.phoneHint, type: "tel", pattern: "[0-9 ]{10,14}" },
+                      ]
+                    : [{ name: "email", label: t.email, type: "email" }],
+            consents: [
+                { name: "kvkk", html: t.kvkk, required: true },
+                { name: "etk", html: t.etk },
+            ],
+            labels: t.labels,
+            // In a store: fetch("/api/wheel", { method: "POST", body: JSON.stringify(values) }).then((r) => r.json())
+            spin: async () => {
+                await new Promise((r) => setTimeout(r, 400));
+                const p = pick();
+                return { segment: p.id, title: p[s.lang][1], text: p[s.lang][2], code: p.lose ? undefined : code() };
+            },
+            onClose: () => (open.current = null),
+        });
+    }
+
+    return (
+        <main className="page">
+            <header>
+                <h1>promo</h1>
+                <p>Campaign formats for a store, and a table of when to show each. Pick a scenario, press a format, and it opens on this page — the way a visitor would see it.</p>
+            </header>
+
+            <Choice label="The windows speak" name="lang" s={s} set={set} options={[["tr", "Türkçe"], ["en", "English"]]} />
+
+            <section>
+                <h2>Formats</h2>
+                <p>The first one is here; the rest come one by one.</p>
+            </section>
+
+            <article className="card">
+                <div>
+                    <h3>The wheel</h3>
+                    <p>
+                        A form, a spin, a code to copy. The wheel stops where the site says — <code>spin</code> asks its server for the prize and the code; this page stands in for one.
+                    </p>
+                </div>
+                <div className="settings">
+                    <Choice label="Layout" name="layout" s={s} set={set} options={[["side", "Side"], ["modal", "Modal"], ["sheet", "Sheet"]]} />
+                    <Choice label="Asks for" name="asks" s={s} set={set} options={[["phone", "Name and phone"], ["email", "E-mail"]]} />
+                    <Choice label="In the middle" name="logo" s={s} set={set} options={[["logo", "A logo"], ["none", "Nothing"]]} />
+                </div>
+                <div className="actions">
+                    <button type="button" className="button" onClick={() => showWheel(SCENARIOS[0])}>
+                        Show the wheel
+                    </button>
+                    <button type="button" className="button secondary" onClick={() => forgetPromo()}>
+                        Start over
+                    </button>
+                </div>
+                <p className="note">
+                    Each visitor spins once: the result is kept in this browser, and the wheel opened again shows the same code. Start over forgets it. On a narrow screen every layout opens as a sheet.
+                </p>
+            </article>
+
+            <section>
+                <h2>Scenarios</h2>
+                <p>When a campaign shows, and to whom — and the formats that suit it. Each scenario also needs a limit: how often in a visit, how many days after a close, never again after an order.</p>
+            </section>
+
+            <div className="table">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Senaryo</th>
+                            <th>Scenario</th>
+                            <th>Biçimler · Formats</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {SCENARIOS.map((sc) => (
+                            <tr key={sc.id}>
+                                {[sc.tr, sc.en].map(([name, when]) => (
+                                    <td key={name}>
+                                        <strong>{name}</strong>
+                                        <span>{when}</span>
+                                    </td>
+                                ))}
+                                <td>
+                                    <div className="formats">
+                                        {sc.formats.map((f) => {
+                                            const name = `${FORMATS[f].tr} · ${FORMATS[f].en}`;
+                                            return FORMATS[f].ready ? (
+                                                <button key={f} type="button" onClick={() => showWheel(sc)}>
+                                                    {name} ▸
+                                                </button>
+                                            ) : (
+                                                <span key={f} className="soon" title="Yakında · Soon">
+                                                    {name}
+                                                </span>
+                                            );
+                                        })}
+                                    </div>
+                                </td>
+                            </tr>
+                        ))}
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    );
+}

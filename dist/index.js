@@ -4,7 +4,7 @@
  * table of when to show each.
  *
  * The formats come one by one. Ready: the wheel, the sign-up code, the
- * scratch card, the side tab and the corner card.
+ * scratch card, the side tab, the corner card and the cart goal bar.
  *
  *   openWheel({
  *       segments: [{ id: "p4", label: "%4" }, { id: "tl350", label: "350 TL" }, …],
@@ -29,7 +29,7 @@
  * window with an `id` remembers its result in this browser (localStorage,
  * `pg-promo`): opened again, it shows the code it gave, not a second try.
  */
-export const VERSION = "0.5.0";
+export const VERSION = "0.6.0";
 const LABELS = {
     close: "Close",
     spin: "Spin",
@@ -40,6 +40,8 @@ const LABELS = {
     starting: "One moment…",
     scratch: "Scratch here",
     revealAll: "Reveal it all",
+    goalLeft: "{amount} more for {goal}",
+    goalDone: "{goal} — it's yours!",
     email: "E-mail",
     copy: "Copy",
     copied: "Copied",
@@ -769,4 +771,101 @@ export function showCorner(options) {
             tabs.get(id)?.remove();
         },
     };
+}
+// --- The cart goal bar. ---
+const goals = new Map();
+// "{amount} more for {goal}" → text with the amount and the goal in bold.
+function fill(template, parts) {
+    const out = document.createDocumentFragment();
+    template.split(/(\{\w+\})/).forEach((piece) => {
+        const key = piece.match(/^\{(\w+)\}$/)?.[1];
+        if (key && key in parts)
+            out.append(el("strong", undefined, parts[key]));
+        else if (piece)
+            out.append(piece);
+    });
+    return out;
+}
+/**
+ * A bar that fills as the cart grows: what is left to free shipping or the
+ * next discount, and the goals on the way. Call update(total) whenever the
+ * cart changes.
+ */
+export function showCartGoal(options) {
+    const L = { ...LABELS, ...options.labels };
+    const id = options.id ?? `goal-${++uid}`;
+    const steps = [...options.steps].sort((a, b) => a.at - b.at);
+    const max = steps[steps.length - 1]?.at || 1;
+    const money = options.format ??
+        (options.currency
+            ? new Intl.NumberFormat(document.documentElement.lang || undefined, { style: "currency", currency: options.currency, maximumFractionDigits: 2, minimumFractionDigits: 0 }).format
+            : (n) => n.toLocaleString(document.documentElement.lang || undefined));
+    goals.get(id)?.();
+    const bar = el("div", "pg-promo-goal");
+    bar.setAttribute("data-pg-promo-goal", options.target ? "inline" : options.place ?? "top");
+    const text = el("p", "pg-promo-goal-text");
+    text.setAttribute("role", "status");
+    text.setAttribute("aria-live", "polite");
+    const track = el("div", "pg-promo-goal-track");
+    track.setAttribute("role", "progressbar");
+    track.setAttribute("aria-valuemin", "0");
+    track.setAttribute("aria-valuemax", String(max));
+    const fillBar = el("div", "pg-promo-goal-fill");
+    track.append(fillBar);
+    // Tiers: a mark on the bar for each, its words under it.
+    const marks = steps.length > 1 ? steps.map((step) => {
+        const mark = el("span", "pg-promo-goal-mark");
+        mark.style.setProperty("--pg-promo-goal-at", String(step.at / max));
+        const word = el("span", "pg-promo-goal-step", step.label);
+        mark.append(word);
+        track.append(mark);
+        return mark;
+    }) : [];
+    if (marks.length)
+        bar.setAttribute("data-pg-promo-tiers", "");
+    bar.append(text, track);
+    let gone = false;
+    function remove() {
+        if (gone)
+            return;
+        gone = true;
+        if (goals.get(id) === remove)
+            goals.delete(id);
+        bar.setAttribute("data-pg-promo-leaving", "");
+        setTimeout(() => bar.remove(), options.target || reduced() ? 0 : 450);
+    }
+    if (!options.target && options.closable !== false) {
+        const close = el("button", "pg-promo-goal-close");
+        close.type = "button";
+        close.setAttribute("aria-label", L.close);
+        close.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+        close.addEventListener("click", remove);
+        bar.append(close);
+    }
+    let reached;
+    function update(total) {
+        const now = steps.filter((step) => total >= step.at).length - 1;
+        const next = steps[now + 1];
+        text.replaceChildren(next
+            ? fill(L.goalLeft, { amount: money(Math.max(0, next.at - total)), goal: next.label })
+            : fill(L.goalDone, { goal: steps[steps.length - 1]?.label ?? "" }));
+        bar.style.setProperty("--pg-promo-goal-fill", String(Math.min(1, Math.max(0, total / max))));
+        track.setAttribute("aria-valuenow", String(Math.max(0, total)));
+        track.setAttribute("aria-valuetext", text.textContent ?? "");
+        marks.forEach((mark, i) => mark.toggleAttribute("data-pg-promo-reached", i <= now));
+        bar.toggleAttribute("data-pg-promo-done", !next);
+        // A goal crossed upwards — not on the first paint.
+        if (reached !== undefined && now > reached) {
+            for (let i = reached + 1; i <= now; i++)
+                options.onReach?.(steps[i]);
+            bar.removeAttribute("data-pg-promo-reach");
+            void bar.offsetWidth;
+            bar.setAttribute("data-pg-promo-reach", "");
+        }
+        reached = now;
+    }
+    update(options.total);
+    (options.target ?? document.body).append(bar);
+    goals.set(id, remove);
+    return { element: bar, update, remove };
 }

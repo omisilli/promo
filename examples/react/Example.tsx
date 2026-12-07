@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { forgetPromo, openScratch, openSignup, openWheel, showCorner, showTab, type PromoHandle, type PromoResult, type TabHandle } from "@plusguard/promo";
+import { forgetPromo, openScratch, openSignup, openWheel, showCartGoal, showCorner, showTab, type GoalHandle, type PromoHandle, type PromoResult, type TabHandle } from "@plusguard/promo";
 import "@plusguard/promo/index.css";
 
 /*
@@ -31,6 +31,8 @@ type Settings = {
     cCorner: "bottom-left" | "bottom-right";
     cKind: "returning" | "product" | "checkout";
     cAfter: "tab" | "none";
+    gPlace: "cart" | "top" | "bottom";
+    gSteps: "one" | "tiers";
 };
 
 // --- What the windows say, in both languages. ---
@@ -44,7 +46,7 @@ const FORMATS: Record<string, { tr: string; en: string; ready?: boolean }> = {
     tab: { tr: "Kenar sekmesi", en: "Side tab", ready: true },
     countdown: { tr: "Geri sayım", en: "Countdown" },
     bar: { tr: "Üst şerit", en: "Top bar" },
-    shipping: { tr: "Kargo çubuğu", en: "Free-shipping bar" },
+    shipping: { tr: "Kargo çubuğu", en: "Cart goal bar", ready: true },
     notice: { tr: "Duyuru", en: "Announcement" },
     app: { tr: "Uygulama + QR", en: "App + QR" },
 };
@@ -64,6 +66,8 @@ type Scenario = {
     corner?: [[string, string, string], [string, string, string]];
     cornerKind?: "code" | "dress" | "belt" | "trust";
     cornerCode?: string;
+    /** The cart goal bar with its tiers. */
+    goalTiers?: boolean;
     layout?: Settings["layout"];
 };
 
@@ -156,6 +160,7 @@ const SCENARIOS: Scenario[] = [
         tr: ["Sepet tutarı eşiği", "Ücretsiz kargoya ya da bir sonraki indirime kalan tutar."],
         en: ["Close to a cart threshold", "What is left to free shipping or to the next discount."],
         formats: ["shipping", "notice"],
+        goalTiers: true,
     },
     {
         id: "idle",
@@ -242,8 +247,10 @@ const TEXT = {
         etk: "Kampanya ve indirimlerden e-posta, SMS ve WhatsApp ile haberdar olmak istiyorum.",
         decline: "Hayır, indirim istemiyorum",
         cornerAction: ["Sepete ekle", "Ürüne git"],
+        goals: ["Ücretsiz kargo", "%5 indirim", "%10 indirim"],
+        money: (n: number) => `${n.toLocaleString("tr-TR")} TL`,
         ready: ["Kodun hazır!", "500 TL ve üzeri alışverişlerde geçerli."],
-        labels: { close: "Kapat", spin: "Çevir", spinning: "Çark dönüyor…", claim: "Kodumu göster", claiming: "Bir saniye…", start: "Kartımı al", starting: "Bir saniye…", scratch: "Kazımak için sürükle", revealAll: "Hepsini aç", email: "E-posta", copy: "Kopyala", copied: "Kopyalandı", continue: "Alışverişe devam et", error: "Bir sorun oldu, tekrar dener misin?" },
+        labels: { close: "Kapat", spin: "Çevir", spinning: "Çark dönüyor…", claim: "Kodumu göster", claiming: "Bir saniye…", start: "Kartımı al", starting: "Bir saniye…", scratch: "Kazımak için sürükle", revealAll: "Hepsini aç", goalLeft: "{goal} için {amount} daha", goalDone: "{goal} senin!", email: "E-posta", copy: "Kopyala", copied: "Kopyalandı", continue: "Alışverişe devam et", error: "Bir sorun oldu, tekrar dener misin?" },
     },
     en: {
         text: "Today might be your lucky day.",
@@ -257,6 +264,8 @@ const TEXT = {
         etk: "Send me campaigns and discounts by e-mail, SMS and WhatsApp.",
         decline: "No thanks, I don't want a discount",
         cornerAction: ["Add to cart", "See the dress"],
+        goals: ["free shipping", "5% off", "10% off"],
+        money: (n: number) => `₺${n.toLocaleString("en")}`,
         ready: ["Your code is ready!", "On orders of ₺500 and more."],
         labels: {},
     },
@@ -282,6 +291,13 @@ const PICTURES = {
     belt: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="#efe9e1"/><rect x="14" y="52" width="92" height="16" rx="3" fill="#6b5a4a"/><rect x="30" y="47" width="22" height="26" rx="3" fill="none" stroke="#c9a86a" stroke-width="5"/></svg>',
 };
 
+// The cart's products: a name, a price.
+const PRODUCTS: [string, number][] = [
+    ["Leather belt", 250],
+    ["Straw bag", 400],
+    ["Linen shirt dress", 750],
+];
+
 const TAB = { wheel: ["Çarkı çevir", "Spin the wheel"], scratch: ["Kartını kazı", "Scratch your card"] };
 
 // --- The site's server, played here: a prize by weight, a code. ---
@@ -293,7 +309,7 @@ const code = () => Array.from({ length: 9 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ2345
 
 // --- Settings: kept in this browser. ---
 const KEY = "pg-example-promo";
-const DEFAULTS: Settings = { lang: "tr", layout: "side", asks: "phone", logo: "logo", sLayout: "modal", sAsks: "email", sImage: "image", xLayout: "modal", xTiles: "one", xAsks: "email", tSide: "right", tOpens: "signup", tAfter: "tab", cCorner: "bottom-left", cKind: "returning", cAfter: "tab" };
+const DEFAULTS: Settings = { lang: "tr", layout: "side", asks: "phone", logo: "logo", sLayout: "modal", sAsks: "email", sImage: "image", xLayout: "modal", xTiles: "one", xAsks: "email", tSide: "right", tOpens: "signup", tAfter: "tab", cCorner: "bottom-left", cKind: "returning", cAfter: "tab", gPlace: "cart", gSteps: "tiers" };
 
 function Choice<K extends keyof Settings>({ label, name, options, s, set }: { label: string; name: K; options: [Settings[K], string][]; s: Settings; set: (s: Settings) => void }) {
     return (
@@ -315,6 +331,10 @@ export default function PromoExample() {
     const open = useRef<PromoHandle | null>(null);
     const tab = useRef<TabHandle | null>(null);
     const corner = useRef<TabHandle | null>(null);
+    const goal = useRef<GoalHandle | null>(null);
+    const cart = useRef<HTMLDivElement>(null);
+    // The cart here is a number; on a site, the cart's own.
+    const [total, setTotal] = useState(0);
 
     useEffect(() => {
         try {
@@ -325,8 +345,21 @@ export default function PromoExample() {
             open.current?.close();
             tab.current?.remove();
             corner.current?.remove();
+            goal.current?.remove();
         };
     }, []);
+
+    // A setting changed: the bar again, as set.
+    useEffect(() => {
+        if (s.gPlace === "cart" || goal.current?.element.isConnected) cartGoal();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [s.gPlace, s.gSteps, s.lang]);
+    // The cart changed: the bar follows — or comes, when it is not there.
+    useEffect(() => {
+        if (goal.current?.element.isConnected) goal.current.update(total);
+        else if (total) cartGoal();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [total]);
 
     function set(next: Settings) {
         setS(next);
@@ -444,7 +477,35 @@ export default function PromoExample() {
         });
     }
 
-    const show: Record<string, (sc: Scenario) => void> = { wheel: showWheel, signup: showSignup, scratch: showScratch, tab: (sc) => leaveTab(sc.signup ? "signup" : "wheel", sc), corner: cornerCard };
+    const show: Record<string, (sc: Scenario) => void> = {
+        wheel: showWheel,
+        signup: showSignup,
+        scratch: showScratch,
+        tab: (sc) => leaveTab(sc.signup ? "signup" : "wheel", sc),
+        corner: cornerCard,
+        // From the table: something in the cart, the bar across the top.
+        shipping: (sc) => {
+            const now = total || 750;
+            setTotal(now);
+            cartGoal(s.gPlace === "cart" ? "top" : s.gPlace, sc.goalTiers, now);
+        },
+    };
+
+    // The cart goal bar: free shipping, or tiers on the way.
+    function cartGoal(place = s.gPlace, tiers = s.gSteps === "tiers", now = total) {
+        const t = TEXT[s.lang];
+        const steps = [{ at: 1000, label: t.goals[0] }];
+        if (tiers) steps.push({ at: 2000, label: t.goals[1] }, { at: 3000, label: t.goals[2] });
+        goal.current = showCartGoal({
+            id: "example-goal",
+            total: now,
+            steps,
+            target: place === "cart" ? (cart.current ?? undefined) : undefined,
+            place: place === "cart" ? undefined : place,
+            format: t.money,
+            labels: t.labels,
+        });
+    }
 
     // The corner card: a code, a product, or a word of trust.
     function cornerCard(scenario: Scenario) {
@@ -489,24 +550,24 @@ export default function PromoExample() {
                 <p>Campaign formats for a store, and a table of when to show each. Pick a scenario, press a format, and it opens on this page — the way a visitor would see it.</p>
             </header>
 
-            <Choice label="The windows speak" name="lang" s={s} set={set} options={[["tr", "Türkçe"], ["en", "English"]]} />
+            <Choice label="Pencerelerin dili · The windows speak" name="lang" s={s} set={set} options={[["tr", "Türkçe"], ["en", "English"]]} />
 
             <section>
-                <h2>Formats</h2>
-                <p>Five are here; the rest come one by one.</p>
+                <h2>Biçimler · Formats</h2>
+                <p>Six are here; the rest come one by one.</p>
             </section>
 
             <article className="card">
                 <div>
-                    <h3>The wheel</h3>
+                    <h3>Çark · The wheel</h3>
                     <p>
                         A form, a spin, a code to copy. The wheel stops where the site says — <code>spin</code> asks its server for the prize and the code; this page stands in for one.
                     </p>
                 </div>
                 <div className="settings">
-                    <Choice label="Layout" name="layout" s={s} set={set} options={[["side", "Side"], ["modal", "Modal"], ["sheet", "Sheet"]]} />
-                    <Choice label="Asks for" name="asks" s={s} set={set} options={[["phone", "Name and phone"], ["email", "E-mail"]]} />
-                    <Choice label="In the middle" name="logo" s={s} set={set} options={[["logo", "A logo"], ["none", "Nothing"]]} />
+                    <Choice label="Yerleşim · Layout" name="layout" s={s} set={set} options={[["side", "Side"], ["modal", "Modal"], ["sheet", "Sheet"]]} />
+                    <Choice label="İstenen bilgi · Asks for" name="asks" s={s} set={set} options={[["phone", "Name and phone"], ["email", "E-mail"]]} />
+                    <Choice label="Ortada · In the middle" name="logo" s={s} set={set} options={[["logo", "A logo"], ["none", "Nothing"]]} />
                 </div>
                 <div className="actions">
                     <button type="button" className="button" onClick={() => showWheel(SCENARIOS[0])}>
@@ -523,15 +584,15 @@ export default function PromoExample() {
 
             <article className="card">
                 <div>
-                    <h3>The sign-up code</h3>
+                    <h3>Form karşılığı kod · The sign-up code</h3>
                     <p>
                         An offer, a short form, a code to copy — and a way to say no. <code>submit</code> sends the form to the site, which makes the code; this page stands in for one.
                     </p>
                 </div>
                 <div className="settings">
-                    <Choice label="Layout" name="sLayout" s={s} set={set} options={[["modal", "Modal"], ["sheet", "Sheet"]]} />
-                    <Choice label="Asks for" name="sAsks" s={s} set={set} options={[["email", "E-mail"], ["both", "E-mail and phone"]]} />
-                    <Choice label="A picture" name="sImage" s={s} set={set} options={[["image", "Beside the form"], ["none", "None"]]} />
+                    <Choice label="Yerleşim · Layout" name="sLayout" s={s} set={set} options={[["modal", "Modal"], ["sheet", "Sheet"]]} />
+                    <Choice label="İstenen bilgi · Asks for" name="sAsks" s={s} set={set} options={[["email", "E-mail"], ["both", "E-mail and phone"]]} />
+                    <Choice label="Görsel · A picture" name="sImage" s={s} set={set} options={[["image", "Beside the form"], ["none", "None"]]} />
                 </div>
                 <div className="actions">
                     <button type="button" className="button" onClick={() => showSignup(SCENARIOS[0])}>
@@ -548,15 +609,15 @@ export default function PromoExample() {
 
             <article className="card">
                 <div>
-                    <h3>The scratch card</h3>
+                    <h3>Kazı kartı · The scratch card</h3>
                     <p>
                         A card to scratch with a finger or the mouse — one, or three to match. What is under the foil comes from the site before the card shows: <code>scratch</code> asks its server.
                     </p>
                 </div>
                 <div className="settings">
-                    <Choice label="Layout" name="xLayout" s={s} set={set} options={[["modal", "Modal"], ["sheet", "Sheet"]]} />
-                    <Choice label="The card" name="xTiles" s={s} set={set} options={[["one", "One"], ["three", "Three to match"]]} />
-                    <Choice label="Asks for" name="xAsks" s={s} set={set} options={[["email", "E-mail"], ["none", "Nothing"]]} />
+                    <Choice label="Yerleşim · Layout" name="xLayout" s={s} set={set} options={[["modal", "Modal"], ["sheet", "Sheet"]]} />
+                    <Choice label="Kart · The card" name="xTiles" s={s} set={set} options={[["one", "One"], ["three", "Three to match"]]} />
+                    <Choice label="İstenen bilgi · Asks for" name="xAsks" s={s} set={set} options={[["email", "E-mail"], ["none", "Nothing"]]} />
                 </div>
                 <div className="actions">
                     <button type="button" className="button" onClick={() => showScratch(SCENARIOS[0])}>
@@ -573,15 +634,15 @@ export default function PromoExample() {
 
             <article className="card">
                 <div>
-                    <h3>The side tab</h3>
+                    <h3>Kenar sekmesi · The side tab</h3>
                     <p>
                         A word on the edge of the screen that opens a window — and, here, what a closed window leaves behind when the visitor took no code: the offer stays a press away.
                     </p>
                 </div>
                 <div className="settings">
-                    <Choice label="Edge" name="tSide" s={s} set={set} options={[["right", "Right"], ["left", "Left"]]} />
-                    <Choice label="Opens" name="tOpens" s={s} set={set} options={[["signup", "The sign-up code"], ["wheel", "The wheel"], ["scratch", "The scratch card"]]} />
-                    <Choice label="Closed with no code" name="tAfter" s={s} set={set} options={[["tab", "Leaves a tab"], ["none", "Leaves nothing"]]} />
+                    <Choice label="Kenar · Edge" name="tSide" s={s} set={set} options={[["right", "Right"], ["left", "Left"]]} />
+                    <Choice label="Açtığı · Opens" name="tOpens" s={s} set={set} options={[["signup", "The sign-up code"], ["wheel", "The wheel"], ["scratch", "The scratch card"]]} />
+                    <Choice label="Kodsuz kapanınca · Closed with no code" name="tAfter" s={s} set={set} options={[["tab", "Leaves a tab"], ["none", "Leaves nothing"]]} />
                 </div>
                 <div className="actions">
                     <button type="button" className="button" onClick={() => leaveTab(s.tOpens, SCENARIOS[0])}>
@@ -598,13 +659,13 @@ export default function PromoExample() {
 
             <article className="card">
                 <div>
-                    <h3>The corner card</h3>
+                    <h3>Köşe kartı · The corner card</h3>
                     <p>A small card in a corner — an offer with its code, a product, a word of trust. Not a window: the page stays free under it.</p>
                 </div>
                 <div className="settings">
-                    <Choice label="Corner" name="cCorner" s={s} set={set} options={[["bottom-left", "Bottom left"], ["bottom-right", "Bottom right"]]} />
-                    <Choice label="Shows" name="cKind" s={s} set={set} options={[["returning", "A code"], ["product", "A product"], ["checkout", "A word of trust"]]} />
-                    <Choice label="Closed" name="cAfter" s={s} set={set} options={[["tab", "Folds into a tab"], ["none", "Goes"]]} />
+                    <Choice label="Köşe · Corner" name="cCorner" s={s} set={set} options={[["bottom-left", "Bottom left"], ["bottom-right", "Bottom right"]]} />
+                    <Choice label="Gösterdiği · Shows" name="cKind" s={s} set={set} options={[["returning", "A code"], ["product", "A product"], ["checkout", "A word of trust"]]} />
+                    <Choice label="Kapanınca · Closed" name="cAfter" s={s} set={set} options={[["tab", "Folds into a tab"], ["none", "Goes"]]} />
                 </div>
                 <div className="actions">
                     <button type="button" className="button" onClick={() => cornerCard(SCENARIOS.find((sc) => sc.id === s.cKind)!)}>
@@ -617,8 +678,43 @@ export default function PromoExample() {
                 <p className="note">Folded, the card waits as a side tab on its edge; pressed, it comes back. A narrow screen puts it across the bottom.</p>
             </article>
 
+            <article className="card">
+                <div>
+                    <h3>Kargo çubuğu · The cart goal bar</h3>
+                    <p>What is left to free shipping or the next discount, and a bar filling towards it. One goal or tiers; in the cart drawer, or across the page. The cart changes, the bar follows.</p>
+                </div>
+                <div className="settings">
+                    <Choice label="Yeri · Place" name="gPlace" s={s} set={set} options={[["cart", "In the cart"], ["top", "Top of the page"], ["bottom", "Bottom of the page"]]} />
+                    <Choice label="Hedefler · Goals" name="gSteps" s={s} set={set} options={[["one", "Free shipping"], ["tiers", "Tiers"]]} />
+                </div>
+                <div className="shop">
+                    <ul className="products">
+                        {PRODUCTS.map(([name, price]) => (
+                            <li key={name}>
+                                <span>{name}</span>
+                                <span>{TEXT[s.lang].money(price)}</span>
+                                <button type="button" className="button" onClick={() => setTotal((n) => n + price)}>
+                                    Add
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                    <div className="cart">
+                        <div className="cart-head">
+                            <strong>Cart</strong>
+                            <span>{TEXT[s.lang].money(total)}</span>
+                        </div>
+                        <div ref={cart} />
+                        <button type="button" className="button secondary" onClick={() => setTotal(0)}>
+                            Empty the cart
+                        </button>
+                    </div>
+                </div>
+                <p className="note">Free shipping at 1,000; with tiers, 5% off at 2,000 and 10% at 3,000. Across the page, the bar has a × to take it away.</p>
+            </article>
+
             <section>
-                <h2>Scenarios</h2>
+                <h2>Senaryolar · Scenarios</h2>
                 <p>When a campaign shows, and to whom — and the formats that suit it. Each scenario also needs a limit: how often in a visit, how many days after a close, never again after an order.</p>
             </section>
 

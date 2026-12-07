@@ -892,3 +892,210 @@ dialog.pg-promo-signup[data-pg-promo-shape="sheet"] .pg-promo-signup-image {
         height: 4.5rem;
     }
 }
+
+/* --- The cart goal bar: what is left to the next goal, a bar filling
+   towards it, the tiers marked on the way. In a cart drawer, or across
+   the top or bottom of the page. --- */
+
+.pg-promo-goal {
+    --pg-promo-goal-gap: 0.625rem;
+    position: relative;
+    box-sizing: border-box;
+    display: grid;
+    gap: var(--pg-promo-goal-gap);
+    padding: 0.875rem 1rem 1rem;
+    border-radius: var(--pg-promo-goal-radius, 0.75rem);
+    color: var(--pg-promo-fg, #18181b);
+    background: var(--pg-promo-goal-bg, var(--pg-promo-bg, #f4f4f5));
+    font: inherit;
+}
+.pg-promo-goal *,
+.pg-promo-goal *::before,
+.pg-promo-goal *::after {
+    box-sizing: border-box;
+}
+.pg-promo-goal[data-pg-promo-tiers] {
+    padding-bottom: 2rem;
+}
+
+/* On the page: fixed across the top or the bottom, its words and bar in
+   a centred column. */
+.pg-promo-goal:not([data-pg-promo-goal="inline"]) {
+    position: fixed;
+    z-index: var(--pg-promo-z, 2147482000);
+    left: 0;
+    right: 0;
+    top: 0;
+    grid-template-columns: minmax(0, var(--pg-promo-goal-width, 34rem));
+    justify-content: center;
+    padding-inline: 3rem;
+    border-radius: 0;
+    box-shadow: 0 0.25rem 1rem rgb(0 0 0 / 0.12);
+    transition:
+        translate 0.45s cubic-bezier(0.2, 0.8, 0.2, 1),
+        opacity 0.3s;
+}
+.pg-promo-goal[data-pg-promo-goal="bottom"] {
+    top: auto;
+    bottom: 0;
+    box-shadow: 0 -0.25rem 1rem rgb(0 0 0 / 0.12);
+}
+@starting-style {
+    .pg-promo-goal[data-pg-promo-goal="top"] {
+        translate: 0 -100%;
+    }
+    .pg-promo-goal[data-pg-promo-goal="bottom"] {
+        translate: 0 100%;
+    }
+}
+.pg-promo-goal[data-pg-promo-goal="top"][data-pg-promo-leaving] {
+    translate: 0 -100%;
+}
+.pg-promo-goal[data-pg-promo-goal="bottom"][data-pg-promo-leaving] {
+    translate: 0 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+    .pg-promo-goal,
+    .pg-promo-goal[data-pg-promo-leaving] {
+        translate: none;
+        transition-property: opacity;
+    }
+    .pg-promo-goal[data-pg-promo-leaving] {
+        opacity: 0;
+    }
+}
+
+.pg-promo-goal-text {
+    margin: 0;
+    color: inherit;
+    font-size: 0.9375rem;
+    line-height: 1.4;
+    text-align: center;
+    text-wrap: balance;
+}
+.pg-promo-goal-text strong {
+    font-weight: 800;
+}
+.pg-promo-goal[data-pg-promo-done] .pg-promo-goal-text {
+    color: var(--pg-promo-goal-done, #15803d);
+    font-weight: 700;
+}
+
+/* The bar: a track, the fill as wide as the cart is towards the last goal. */
+.pg-promo-goal-track {
+    position: relative;
+    height: var(--pg-promo-goal-height, 0.5rem);
+    border-radius: 999px;
+    background: var(--pg-promo-goal-track, #e4e4e7);
+}
+.pg-promo-goal-fill {
+    width: calc(var(--pg-promo-goal-fill, 0) * 100%);
+    height: 100%;
+    border-radius: inherit;
+    background: var(--pg-promo-goal-bar, #16a34a);
+    transition: width 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* A goal just reached: the bar glows once. */
+.pg-promo-goal[data-pg-promo-reach] .pg-promo-goal-fill {
+    animation: pg-promo-goal-reach 0.9s ease-out;
+}
+@keyframes pg-promo-goal-reach {
+    0% {
+        box-shadow: 0 0 0 0 color-mix(in srgb, var(--pg-promo-goal-bar, #16a34a) 60%, transparent);
+    }
+    100% {
+        box-shadow: 0 0 0 0.6rem transparent;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .pg-promo-goal-fill {
+        transition: none;
+    }
+    .pg-promo-goal[data-pg-promo-reach] .pg-promo-goal-fill {
+        animation: none;
+    }
+}
+
+/* Tiers: a dot on the bar where each goal is, its words under it. */
+.pg-promo-goal-mark {
+    position: absolute;
+    top: 50%;
+    left: calc(var(--pg-promo-goal-at) * 100%);
+    width: 0.875rem;
+    height: 0.875rem;
+    translate: -50% -50%;
+    border: 2px solid var(--pg-promo-goal-ring, #fff);
+    border-radius: 50%;
+    background: var(--pg-promo-goal-track, #e4e4e7);
+    transition: background-color 0.3s;
+}
+.pg-promo-goal-mark[data-pg-promo-reached] {
+    background: var(--pg-promo-goal-bar, #16a34a);
+}
+.pg-promo-goal-mark:last-child {
+    translate: -100% -50%;
+}
+.pg-promo-goal-step {
+    position: absolute;
+    top: calc(100% + 0.3rem);
+    left: 50%;
+    translate: -50% 0;
+    color: var(--pg-promo-muted, #52525b);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+.pg-promo-goal-mark:last-child .pg-promo-goal-step {
+    left: auto;
+    right: 0;
+    translate: none;
+}
+.pg-promo-goal-mark[data-pg-promo-reached] .pg-promo-goal-step {
+    color: var(--pg-promo-goal-done, #15803d);
+}
+
+.pg-promo-goal-close {
+    position: absolute;
+    top: 50%;
+    right: 0.75rem;
+    display: grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    translate: 0 -50%;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    color: var(--pg-promo-muted, #52525b);
+    background: none;
+    cursor: pointer;
+}
+.pg-promo-goal-close svg {
+    width: 0.95rem;
+    height: 0.95rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+}
+@media (hover: hover) {
+    .pg-promo-goal-close:hover {
+        color: var(--pg-promo-fg, #18181b);
+        background: var(--pg-promo-code-bg, #e4e4e7);
+    }
+}
+
+/* On a narrow screen, across the page: the bar wider, the × beside it. */
+@media (max-width: 40rem) {
+    .pg-promo-goal:not([data-pg-promo-goal="inline"]) {
+        padding-inline: 1rem 2.75rem;
+    }
+    .pg-promo-goal-close {
+        right: 0.5rem;
+    }
+    .pg-promo-goal-step {
+        font-size: 0.6875rem;
+    }
+}

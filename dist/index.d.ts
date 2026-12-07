@@ -1,4 +1,4 @@
-export declare const VERSION = "0.5.0";
+export declare const VERSION = "0.6.0";
 export type PromoField = {
     /** The key in the values `spin` and `submit` receive. */
     name: string;
@@ -51,6 +51,8 @@ declare const LABELS: {
     starting: string;
     scratch: string;
     revealAll: string;
+    goalLeft: string;
+    goalDone: string;
     email: string;
     copy: string;
     copied: string;
@@ -160,6 +162,39 @@ export type CornerOptions = {
     onClose?: () => void;
     labels?: Partial<Labels>;
 };
+export type GoalStep = {
+    /** The cart total that unlocks it. */
+    at: number;
+    /** What it unlocks: "free shipping", "5% off". */
+    label: string;
+};
+export type GoalOptions = {
+    /** The cart total now. */
+    total: number;
+    /** One goal, or tiers; in any order. */
+    steps: GoalStep[];
+    /** Inside this element — a cart drawer, a cart page. None: fixed on the page. */
+    target?: Element;
+    /** Without a target: "top" or "bottom" of the page. Default "top". */
+    place?: "top" | "bottom";
+    /** An ISO currency for the amounts: "TRY", "EUR". None: plain numbers. */
+    currency?: string;
+    /** Or your own: (amount) => "₺150". */
+    format?: (amount: number) => string;
+    /** Without a target, a × to take it away. Default true. */
+    closable?: boolean;
+    /** One bar for each id: a second takes the first one's place. */
+    id?: string;
+    /** A goal reached as the total changed. */
+    onReach?: (step: GoalStep) => void;
+    labels?: Partial<Labels>;
+};
+export type GoalHandle = {
+    element: HTMLElement;
+    /** The cart changed: the bar and the words follow. */
+    update: (total: number) => void;
+    remove: () => void;
+};
 export type PromoHandle = {
     dialog: HTMLDialogElement;
     close: () => void;
@@ -181,4 +216,10 @@ export declare function showTab(options: TabOptions): TabHandle;
  * trust. Not a window: the page stays free under it.
  */
 export declare function showCorner(options: CornerOptions): TabHandle;
+/**
+ * A bar that fills as the cart grows: what is left to free shipping or the
+ * next discount, and the goals on the way. Call update(total) whenever the
+ * cart changes.
+ */
+export declare function showCartGoal(options: GoalOptions): GoalHandle;
 export {};

@@ -6,7 +6,7 @@
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>promo — example</title>
-        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/promo@0.5.0/index.css" />
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/promo@0.6.0/index.css" />
         <script>
             // Light or dark before the first paint: the switch's choice — one for
             // every example — or the system's.
@@ -83,6 +83,12 @@
             }
             h3 {
                 font-size: 1.125rem;
+            }
+            .card h3 + p {
+                margin-top: 0.5rem;
+            }
+            header h1 + p {
+                margin-top: 0.75rem;
             }
             p {
                 max-width: 46rem;
@@ -235,6 +241,59 @@
                     filter: brightness(1.08);
                 }
             }
+            /* The cart: products to add, the cart with its goal bar. */
+            .shop {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+                gap: 1rem;
+            }
+            .products {
+                display: grid;
+                gap: 0.5rem;
+                padding: 0;
+                list-style: none;
+            }
+            .products li,
+            .cart {
+                border: 1px solid var(--line);
+                border-radius: 0.875rem;
+            }
+            .products li {
+                display: flex;
+                align-items: center;
+                gap: 0.75rem;
+                padding: 0.6rem 0.6rem 0.6rem 1rem;
+            }
+            .products li span:first-child {
+                flex: 1;
+            }
+            .products li span:nth-child(2) {
+                color: var(--muted);
+                font-size: 0.875rem;
+            }
+            .products .button {
+                padding: 0.35rem 0.9rem;
+                font-size: 0.875rem;
+            }
+            .cart {
+                display: grid;
+                align-content: start;
+                gap: 0.875rem;
+                padding: 1rem;
+            }
+            .cart-head {
+                display: flex;
+                justify-content: space-between;
+                gap: 1rem;
+            }
+            .cart-head span {
+                color: var(--muted);
+            }
+            .cart .button {
+                justify-self: start;
+                padding: 0.45rem 1rem;
+                font-size: 0.875rem;
+            }
             /* The wheel's own colours: the package's, here as an example. */
             :root {
                 --pg-promo-bg: linear-gradient(90deg, #ececec, #f7f7f7);
@@ -263,7 +322,7 @@
             </header>
 
             <div class="setting">
-                <span>The windows speak</span>
+                <span>Pencerelerin dili · The windows speak</span>
                 <div class="choice" role="group" aria-label="Language of the windows" data-set="lang">
                     <button type="button" data-value="tr">Türkçe</button>
                     <button type="button" data-value="en">English</button>
@@ -271,13 +330,13 @@
             </div>
 
             <section>
-                <h2>Formats</h2>
-                <p>Five are here; the rest come one by one.</p>
+                <h2>Biçimler · Formats</h2>
+                <p>Six are here; the rest come one by one.</p>
             </section>
 
             <article class="card">
                 <div>
-                    <h3>The wheel</h3>
+                    <h3>Çark · The wheel</h3>
                     <p>
                         A form, a spin, a code to copy. The wheel stops where the site says — <code>spin</code> asks
                         its server for the prize and the code; this page stands in for one.
@@ -285,7 +344,7 @@
                 </div>
                 <div class="settings">
                     <div class="setting">
-                        <span>Layout</span>
+                        <span>Yerleşim · Layout</span>
                         <div class="choice" role="group" aria-label="Layout" data-set="layout">
                             <button type="button" data-value="side">Side</button>
                             <button type="button" data-value="modal">Modal</button>
@@ -293,14 +352,14 @@
                         </div>
                     </div>
                     <div class="setting">
-                        <span>Asks for</span>
+                        <span>İstenen bilgi · Asks for</span>
                         <div class="choice" role="group" aria-label="Asks for" data-set="asks">
                             <button type="button" data-value="phone">Name and phone</button>
                             <button type="button" data-value="email">E-mail</button>
                         </div>
                     </div>
                     <div class="setting">
-                        <span>In the middle</span>
+                        <span>Ortada · In the middle</span>
                         <div class="choice" role="group" aria-label="In the middle" data-set="logo">
                             <button type="button" data-value="logo">A logo</button>
                             <button type="button" data-value="none">Nothing</button>
@@ -330,7 +389,7 @@ openWheel({
 
             <article class="card">
                 <div>
-                    <h3>The sign-up code</h3>
+                    <h3>Form karşılığı kod · The sign-up code</h3>
                     <p>
                         An offer, a short form, a code to copy — and a way to say no. <code>submit</code> sends the
                         form to the site, which makes the code; this page stands in for one.
@@ -338,21 +397,21 @@ openWheel({
                 </div>
                 <div class="settings">
                     <div class="setting">
-                        <span>Layout</span>
+                        <span>Yerleşim · Layout</span>
                         <div class="choice" role="group" aria-label="Layout" data-set="sLayout">
                             <button type="button" data-value="modal">Modal</button>
                             <button type="button" data-value="sheet">Sheet</button>
                         </div>
                     </div>
                     <div class="setting">
-                        <span>Asks for</span>
+                        <span>İstenen bilgi · Asks for</span>
                         <div class="choice" role="group" aria-label="Asks for" data-set="sAsks">
                             <button type="button" data-value="email">E-mail</button>
                             <button type="button" data-value="both">E-mail and phone</button>
                         </div>
                     </div>
                     <div class="setting">
-                        <span>A picture</span>
+                        <span>Görsel · A picture</span>
                         <div class="choice" role="group" aria-label="A picture" data-set="sImage">
                             <button type="button" data-value="image">Beside the form</button>
                             <button type="button" data-value="none">None</button>
@@ -384,7 +443,7 @@ openSignup({
 
             <article class="card">
                 <div>
-                    <h3>The scratch card</h3>
+                    <h3>Kazı kartı · The scratch card</h3>
                     <p>
                         A card to scratch with a finger or the mouse — one, or three to match. What is under the foil
                         comes from the site before the card shows: <code>scratch</code> asks its server.
@@ -392,21 +451,21 @@ openSignup({
                 </div>
                 <div class="settings">
                     <div class="setting">
-                        <span>Layout</span>
+                        <span>Yerleşim · Layout</span>
                         <div class="choice" role="group" aria-label="Layout" data-set="xLayout">
                             <button type="button" data-value="modal">Modal</button>
                             <button type="button" data-value="sheet">Sheet</button>
                         </div>
                     </div>
                     <div class="setting">
-                        <span>The card</span>
+                        <span>Kart · The card</span>
                         <div class="choice" role="group" aria-label="The card" data-set="xTiles">
                             <button type="button" data-value="one">One</button>
                             <button type="button" data-value="three">Three to match</button>
                         </div>
                     </div>
                     <div class="setting">
-                        <span>Asks for</span>
+                        <span>İstenen bilgi · Asks for</span>
                         <div class="choice" role="group" aria-label="Asks for" data-set="xAsks">
                             <button type="button" data-value="email">E-mail</button>
                             <button type="button" data-value="none">Nothing</button>
@@ -434,7 +493,7 @@ openScratch({
 
             <article class="card">
                 <div>
-                    <h3>The side tab</h3>
+                    <h3>Kenar sekmesi · The side tab</h3>
                     <p>
                         A word on the edge of the screen that opens a window — and, here, what a closed window
                         leaves behind when the visitor took no code: the offer stays a press away.
@@ -442,14 +501,14 @@ openScratch({
                 </div>
                 <div class="settings">
                     <div class="setting">
-                        <span>Edge</span>
+                        <span>Kenar · Edge</span>
                         <div class="choice" role="group" aria-label="Edge" data-set="tSide">
                             <button type="button" data-value="right">Right</button>
                             <button type="button" data-value="left">Left</button>
                         </div>
                     </div>
                     <div class="setting">
-                        <span>Opens</span>
+                        <span>Açtığı · Opens</span>
                         <div class="choice" role="group" aria-label="Opens" data-set="tOpens">
                             <button type="button" data-value="signup">The sign-up code</button>
                             <button type="button" data-value="wheel">The wheel</button>
@@ -457,7 +516,7 @@ openScratch({
                         </div>
                     </div>
                     <div class="setting">
-                        <span>Closed with no code</span>
+                        <span>Kodsuz kapanınca · Closed with no code</span>
                         <div class="choice" role="group" aria-label="Closed with no code" data-set="tAfter">
                             <button type="button" data-value="tab">Leaves a tab</button>
                             <button type="button" data-value="none">Leaves nothing</button>
@@ -484,7 +543,7 @@ openSignup({
 
             <article class="card">
                 <div>
-                    <h3>The corner card</h3>
+                    <h3>Köşe kartı · The corner card</h3>
                     <p>
                         A small card in a corner — an offer with its code, a product, a word of trust. Not a
                         window: the page stays free under it.
@@ -492,14 +551,14 @@ openSignup({
                 </div>
                 <div class="settings">
                     <div class="setting">
-                        <span>Corner</span>
+                        <span>Köşe · Corner</span>
                         <div class="choice" role="group" aria-label="Corner" data-set="cCorner">
                             <button type="button" data-value="bottom-left">Bottom left</button>
                             <button type="button" data-value="bottom-right">Bottom right</button>
                         </div>
                     </div>
                     <div class="setting">
-                        <span>Shows</span>
+                        <span>Gösterdiği · Shows</span>
                         <div class="choice" role="group" aria-label="Shows" data-set="cKind">
                             <button type="button" data-value="returning">A code</button>
                             <button type="button" data-value="product">A product</button>
@@ -507,7 +566,7 @@ openSignup({
                         </div>
                     </div>
                     <div class="setting">
-                        <span>Closed</span>
+                        <span>Kapanınca · Closed</span>
                         <div class="choice" role="group" aria-label="Closed" data-set="cAfter">
                             <button type="button" data-value="tab">Folds into a tab</button>
                             <button type="button" data-value="none">Goes</button>
@@ -534,8 +593,64 @@ showCorner({
 });</code></pre>
             </article>
 
+            <article class="card">
+                <div>
+                    <h3>Kargo çubuğu · The cart goal bar</h3>
+                    <p>
+                        What is left to free shipping or the next discount, and a bar filling towards it. One goal or
+                        tiers; in the cart drawer, or across the page. The cart changes, the bar follows.
+                    </p>
+                </div>
+                <div class="settings">
+                    <div class="setting">
+                        <span>Yeri · Place</span>
+                        <div class="choice" role="group" aria-label="Place" data-set="gPlace">
+                            <button type="button" data-value="cart">In the cart</button>
+                            <button type="button" data-value="top">Top of the page</button>
+                            <button type="button" data-value="bottom">Bottom of the page</button>
+                        </div>
+                    </div>
+                    <div class="setting">
+                        <span>Hedefler · Goals</span>
+                        <div class="choice" role="group" aria-label="Goals" data-set="gSteps">
+                            <button type="button" data-value="one">Free shipping</button>
+                            <button type="button" data-value="tiers">Tiers</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="shop">
+                    <ul class="products">
+                        <li><span>Leather belt</span><span data-price="250"></span><button type="button" class="button" data-add="250">Add</button></li>
+                        <li><span>Straw bag</span><span data-price="400"></span><button type="button" class="button" data-add="400">Add</button></li>
+                        <li><span>Linen shirt dress</span><span data-price="750"></span><button type="button" class="button" data-add="750">Add</button></li>
+                    </ul>
+                    <div class="cart">
+                        <div class="cart-head"><strong>Cart</strong><span data-cart-total></span></div>
+                        <div data-cart-goal></div>
+                        <button type="button" class="button secondary" data-empty>Empty the cart</button>
+                    </div>
+                </div>
+                <p class="note">
+                    Free shipping at 1,000; with tiers, 5% off at 2,000 and 10% at 3,000. Across the page, the bar has
+                    a × to take it away.
+                </p>
+                <pre><code>import { showCartGoal } from "@plusguard/promo";
+
+const goal = showCartGoal({
+    total: cart.total,
+    currency: "TRY",
+    steps: [
+        { at: 1000, label: "free shipping" },
+        { at: 2000, label: "5% off" },
+    ],
+    target: document.querySelector(".cart-drawer"), // none: across the top
+});
+
+cart.on("change", () => goal.update(cart.total));</code></pre>
+            </article>
+
             <section>
-                <h2>Scenarios</h2>
+                <h2>Senaryolar · Scenarios</h2>
                 <p>
                     When a campaign shows, and to whom — and the formats that suit it. Each scenario also needs a
                     limit: how often in a visit, how many days after a close, never again after an order.
@@ -557,7 +672,7 @@ showCorner({
         </main>
 
         <script type="module">
-            import { openWheel, openSignup, openScratch, showTab, showCorner, forgetPromo } from "https://cdn.jsdelivr.net/npm/@plusguard/promo@0.5.0/dist/index.js";
+            import { openWheel, openSignup, openScratch, showTab, showCorner, showCartGoal, forgetPromo } from "https://cdn.jsdelivr.net/npm/@plusguard/promo@0.6.0/dist/index.js";
 
             // --- What the windows say, in both languages. ---
             const FORMATS = {
@@ -570,7 +685,7 @@ showCorner({
                 tab: { tr: "Kenar sekmesi", en: "Side tab", ready: true },
                 countdown: { tr: "Geri sayım", en: "Countdown" },
                 bar: { tr: "Üst şerit", en: "Top bar" },
-                shipping: { tr: "Kargo çubuğu", en: "Free-shipping bar" },
+                shipping: { tr: "Kargo çubuğu", en: "Cart goal bar", ready: true },
                 notice: { tr: "Duyuru", en: "Announcement" },
                 app: { tr: "Uygulama + QR", en: "App + QR" },
             };
@@ -664,6 +779,7 @@ showCorner({
                     tr: ["Sepet tutarı eşiği", "Ücretsiz kargoya ya da bir sonraki indirime kalan tutar."],
                     en: ["Close to a cart threshold", "What is left to free shipping or to the next discount."],
                     formats: ["shipping", "notice"],
+                    goalTiers: true,
                 },
                 {
                     id: "idle",
@@ -749,8 +865,10 @@ showCorner({
                     etk: "Kampanya ve indirimlerden e-posta, SMS ve WhatsApp ile haberdar olmak istiyorum.",
                     decline: "Hayır, indirim istemiyorum",
                     cornerAction: ["Sepete ekle", "Ürüne git"],
+                    goals: ["Ücretsiz kargo", "%5 indirim", "%10 indirim"],
+                    money: (n) => `${n.toLocaleString("tr-TR")} TL`,
                     ready: ["Kodun hazır!", "500 TL ve üzeri alışverişlerde geçerli."],
-                    labels: { close: "Kapat", spin: "Çevir", spinning: "Çark dönüyor…", claim: "Kodumu göster", claiming: "Bir saniye…", start: "Kartımı al", starting: "Bir saniye…", scratch: "Kazımak için sürükle", revealAll: "Hepsini aç", email: "E-posta", copy: "Kopyala", copied: "Kopyalandı", continue: "Alışverişe devam et", error: "Bir sorun oldu, tekrar dener misin?" },
+                    labels: { close: "Kapat", spin: "Çevir", spinning: "Çark dönüyor…", claim: "Kodumu göster", claiming: "Bir saniye…", start: "Kartımı al", starting: "Bir saniye…", scratch: "Kazımak için sürükle", revealAll: "Hepsini aç", goalLeft: "{goal} için {amount} daha", goalDone: "{goal} senin!", email: "E-posta", copy: "Kopyala", copied: "Kopyalandı", continue: "Alışverişe devam et", error: "Bir sorun oldu, tekrar dener misin?" },
                 },
                 en: {
                     text: "Today might be your lucky day.",
@@ -764,6 +882,8 @@ showCorner({
                     etk: "Send me campaigns and discounts by e-mail, SMS and WhatsApp.",
                     decline: "No thanks, I don't want a discount",
                     cornerAction: ["Add to cart", "See the dress"],
+                    goals: ["free shipping", "5% off", "10% off"],
+                    money: (n) => `₺${n.toLocaleString("en")}`,
                     ready: ["Your code is ready!", "On orders of ₺500 and more."],
                     labels: {},
                 },
@@ -785,7 +905,7 @@ showCorner({
 
             // --- Settings: kept in this browser. ---
             const KEY = "pg-example-promo";
-            const defaults = { lang: "tr", layout: "side", asks: "phone", logo: "logo", sLayout: "modal", sAsks: "email", sImage: "image", xLayout: "modal", xTiles: "one", xAsks: "email", tSide: "right", tOpens: "signup", tAfter: "tab", cCorner: "bottom-left", cKind: "returning", cAfter: "tab" };
+            const defaults = { lang: "tr", layout: "side", asks: "phone", logo: "logo", sLayout: "modal", sAsks: "email", sImage: "image", xLayout: "modal", xTiles: "one", xAsks: "email", tSide: "right", tOpens: "signup", tAfter: "tab", cCorner: "bottom-left", cKind: "returning", cAfter: "tab", gPlace: "cart", gSteps: "tiers" };
             let s = { ...defaults };
             try {
                 s = { ...defaults, ...JSON.parse(localStorage.getItem(KEY) || "{}") };
@@ -913,7 +1033,61 @@ showCorner({
                 });
             }
 
-            const show = { wheel: showWheel, signup: showSignup, scratch: showScratch, tab: (sc) => leaveTab(sc.signup ? "signup" : "wheel", sc), corner: (sc) => cornerCard(sc) };
+            const show = {
+                wheel: showWheel,
+                signup: showSignup,
+                scratch: showScratch,
+                tab: (sc) => leaveTab(sc.signup ? "signup" : "wheel", sc),
+                corner: (sc) => cornerCard(sc),
+                // From the table: something in the cart, the bar across the top.
+                shipping: (sc) => {
+                    if (!total) total = 750;
+                    cartGoal(s.gPlace === "cart" ? "top" : s.gPlace, sc.goalTiers);
+                },
+            };
+
+            // The cart goal bar: the cart here is a number; on a site, the cart's own.
+            let total = 0;
+            let goal = null;
+            function cartGoal(place = s.gPlace, tiers = s.gSteps === "tiers") {
+                const t = TEXT[s.lang];
+                const steps = [{ at: 1000, label: t.goals[0] }];
+                if (tiers) steps.push({ at: 2000, label: t.goals[1] }, { at: 3000, label: t.goals[2] });
+                goal = showCartGoal({
+                    id: "example-goal",
+                    total,
+                    steps,
+                    target: place === "cart" ? document.querySelector("[data-cart-goal]") : undefined,
+                    place: place === "cart" ? undefined : place,
+                    format: t.money,
+                    labels: t.labels,
+                });
+                paintCart();
+            }
+            function paintCart() {
+                const money = TEXT[s.lang].money;
+                document.querySelector("[data-cart-total]").textContent = money(total);
+                document.querySelectorAll("[data-price]").forEach((p) => (p.textContent = money(Number(p.dataset.price))));
+                goal?.update(total);
+            }
+            document.querySelectorAll("[data-add]").forEach((b) =>
+                b.addEventListener("click", () => {
+                    total += Number(b.dataset.add);
+                    if (goal?.element.isConnected) paintCart();
+                    else cartGoal();
+                }),
+            );
+            document.querySelector("[data-empty]").addEventListener("click", () => {
+                total = 0;
+                paintCart();
+            });
+            // A setting changed: the bar again, as set.
+            document.querySelectorAll('[data-set="gPlace"], [data-set="gSteps"], [data-set="lang"]').forEach((group) =>
+                group.addEventListener("click", () => {
+                    if (s.gPlace === "cart" || goal?.element.isConnected) cartGoal();
+                    else paintCart();
+                }),
+            );
 
             // The corner card: a code, a product, or a word of trust.
             const PICTURES = {
@@ -1007,6 +1181,8 @@ showCorner({
 
             paintChoices();
             paintTable();
+            if (s.gPlace === "cart") cartGoal();
+            else paintCart();
         </script>
         <script>
             // The colour-scheme switch: one choice for every example, kept in this

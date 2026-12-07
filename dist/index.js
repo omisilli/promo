@@ -3,7 +3,7 @@
  * codes, exit and back-button offers, corner cards and side tabs — and a
  * table of when to show each.
  *
- * The formats come one by one. The first: the wheel.
+ * The formats come one by one. Ready: the wheel and the sign-up code.
  *
  *   openWheel({
  *       segments: [{ id: "p4", label: "%4" }, { id: "tl350", label: "350 TL" }, …],
@@ -12,21 +12,30 @@
  *       spin: (values) => fetch("/api/wheel", …).then((r) => r.json()),
  *   });
  *
- * Where the wheel stops is never decided here: `spin` asks the site — its
- * server picks the prize and the code, and answers with the segment to land
- * on. A wheel that picked in the browser would hand its codes to anyone who
- * opens the console.
+ *   openSignup({
+ *       offer: "10% off",
+ *       fields: [{ name: "email", label: "E-mail", type: "email" }],
+ *       submit: (values) => fetch("/api/signup", …).then((r) => r.json()),
+ *   });
+ *
+ * Prizes and codes are never decided here: `spin` and `submit` ask the
+ * site — its server picks the prize, makes the code and keeps one per
+ * visitor. A page that made them would hand its codes to anyone who opens
+ * the console.
  *
  * One window at a time, a <dialog>: the page under it stays still (Lenis
  * too, with its autoToggle), Escape and the close button shut it. Each
- * wheel with an `id` remembers its result in this browser (localStorage,
- * `pg-promo`): opened again, it shows the code it gave, not a second spin.
+ * window with an `id` remembers its result in this browser (localStorage,
+ * `pg-promo`): opened again, it shows the code it gave, not a second try.
  */
-export const VERSION = "0.2.0";
+export const VERSION = "0.3.0";
 const LABELS = {
     close: "Close",
     spin: "Spin",
     spinning: "Spinning…",
+    claim: "Show my code",
+    claiming: "One moment…",
+    email: "E-mail",
     copy: "Copy",
     copied: "Copied",
     continue: "Continue shopping",
@@ -53,11 +62,11 @@ function remember(id, result) {
     }
     catch { }
 }
-/** The result this browser was given for a wheel — null if none. */
+/** The result this browser was given for a window — null if none. */
 export function getPromoResult(id) {
     return results()[id] ?? null;
 }
-/** Forgets one wheel's result, or — with no id — every one. */
+/** Forgets one window's result, or — with no id — every one. */
 export function forgetPromo(id) {
     if (id)
         return remember(id, null);
@@ -86,8 +95,187 @@ let uid = 0;
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const narrow = () => matchMedia("(max-width: 40rem)").matches;
 const mod = (n, m) => ((n % m) + m) % m;
-// The wheel, drawn once: slice 0 centred on 0° (three o'clock), the rest
-// clockwise. It turns as a whole; the pointer and the hub stay still.
+function field(f, id) {
+    const input = el("input", "pg-promo-input");
+    input.id = id;
+    input.name = f.name;
+    input.type = f.type ?? "text";
+    input.required = f.required !== false;
+    input.placeholder = f.placeholder ?? f.label;
+    input.setAttribute("aria-label", f.label);
+    if (f.pattern)
+        input.pattern = f.pattern;
+    input.autocomplete = (f.autocomplete ?? (f.type === "email" ? "email" : f.type === "tel" ? "tel" : f.name === "name" ? "name" : "on"));
+    if (f.type === "tel")
+        input.inputMode = "tel";
+    return input;
+}
+function consent(c) {
+    const label = el("label", "pg-promo-consent");
+    const box = el("input");
+    box.type = "checkbox";
+    box.name = c.name;
+    box.required = !!c.required;
+    const text = el("span");
+    text.innerHTML = c.html;
+    label.append(box, text);
+    return label;
+}
+function copyText(text, from) {
+    if (navigator.clipboard?.writeText)
+        return navigator.clipboard.writeText(text);
+    // Without the clipboard API (an http page, an old browser): select and copy.
+    const range = document.createRange();
+    range.selectNodeContents(from);
+    const selection = getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+    document.execCommand("copy");
+    return Promise.resolve();
+}
+function promoWindow(kind, layout, o, L, idle, working) {
+    const key = `pg-promo-${++uid}`;
+    document.querySelectorAll("dialog.pg-promo[open]").forEach((d) => d.close());
+    const dialog = el("dialog", `pg-promo pg-promo-${kind}`);
+    dialog.setAttribute("data-pg-promo-layout", layout);
+    dialog.setAttribute("aria-labelledby", `${key}-title`);
+    // Lenis leaves the window's own scrolling alone.
+    dialog.setAttribute("data-lenis-prevent", "");
+    const panel = el("div", "pg-promo-panel");
+    const close = el("button", "pg-promo-close");
+    close.type = "button";
+    close.setAttribute("aria-label", L.close);
+    close.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    const body = el("div", "pg-promo-body");
+    const title = el("h2", "pg-promo-title", o.title ?? "");
+    title.id = `${key}-title`;
+    const text = el("p", "pg-promo-text", o.text ?? "");
+    if (!o.text)
+        text.hidden = true;
+    const form = el("form", "pg-promo-form");
+    (o.fields ?? []).forEach((f, i) => form.append(field(f, `${key}-f${i}`)));
+    (o.consents ?? []).forEach((c) => form.append(consent(c)));
+    const error = el("p", "pg-promo-error", L.error);
+    error.setAttribute("role", "alert");
+    error.hidden = true;
+    const button = el("button", "pg-promo-button", o.button ?? idle);
+    button.type = "submit";
+    form.append(error, button);
+    body.append(title, text, form);
+    panel.append(close);
+    dialog.append(panel);
+    let result = o.id ? getPromoResult(o.id) : null;
+    let busy = false;
+    let resized = () => { };
+    function shape(after) {
+        resized = () => {
+            dialog.setAttribute("data-pg-promo-shape", narrow() ? "sheet" : layout);
+            if (!busy)
+                after?.();
+        };
+        resized();
+    }
+    const onResize = () => resized();
+    addEventListener("resize", onResize);
+    function showResult(r) {
+        dialog.setAttribute("data-pg-promo-state", "result");
+        const box = el("div", "pg-promo-result");
+        box.setAttribute("role", "status");
+        const h = el("h2", "pg-promo-title", r.title);
+        h.id = `${key}-title`;
+        box.append(h);
+        if (r.text)
+            box.append(el("p", "pg-promo-text", r.text));
+        let first = null;
+        if (r.code) {
+            const ticket = el("div", "pg-promo-code");
+            const value = el("span", "pg-promo-code-value", r.code);
+            ticket.append(value);
+            const copy = el("button", "pg-promo-button", L.copy);
+            copy.type = "button";
+            let timer = 0;
+            copy.addEventListener("click", () => {
+                copyText(r.code, value).then(() => {
+                    copy.textContent = L.copied;
+                    copy.setAttribute("data-pg-promo-copied", "");
+                    clearTimeout(timer);
+                    timer = window.setTimeout(() => {
+                        copy.textContent = L.copy;
+                        copy.removeAttribute("data-pg-promo-copied");
+                    }, 2000);
+                });
+            });
+            box.append(ticket, copy);
+            first = copy;
+        }
+        const go = el("button", r.code ? "pg-promo-link" : "pg-promo-button", L.continue);
+        go.type = "button";
+        go.addEventListener("click", () => dialog.close());
+        box.append(go);
+        body.replaceChildren(box);
+        (first ?? go).focus();
+    }
+    function onSubmit(ask, land) {
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            if (busy)
+                return;
+            const values = {};
+            for (const input of form.querySelectorAll("input"))
+                values[input.name] = input.type === "checkbox" ? input.checked : input.value.trim();
+            busy = true;
+            error.hidden = true;
+            button.disabled = true;
+            button.textContent = working;
+            dialog.setAttribute("data-pg-promo-state", "working");
+            let r;
+            try {
+                r = await ask(values);
+            }
+            catch (err) {
+                console.error(err);
+                busy = false;
+                button.disabled = false;
+                button.textContent = o.button ?? idle;
+                dialog.removeAttribute("data-pg-promo-state");
+                error.hidden = false;
+                return;
+            }
+            await land?.(r);
+            busy = false;
+            result = r;
+            if (o.id)
+                remember(o.id, r);
+            showResult(r);
+            o.onResult?.(r);
+        });
+    }
+    function open() {
+        close.addEventListener("click", () => dialog.close());
+        // A click on the backdrop lands on the dialog itself.
+        dialog.addEventListener("click", (e) => {
+            if (e.target === dialog)
+                dialog.close();
+        });
+        dialog.addEventListener("close", () => {
+            removeEventListener("resize", onResize);
+            o.onClose?.(result);
+            // Gone once it has faded out.
+            setTimeout(() => dialog.remove(), 500);
+        }, { once: true });
+        document.body.append(dialog);
+        dialog.showModal();
+        if (result)
+            showResult(result);
+        else
+            form.querySelector("input")?.focus();
+        return { dialog, close: () => dialog.close() };
+    }
+    return { dialog, panel, body, form, key, result: () => result, shape, onSubmit, open };
+}
+// --- The wheel. ---
+// Drawn once: slice 0 centred on 0° (three o'clock), the rest clockwise.
+// It turns as a whole; the pointer and the hub stay still.
 function drawWheel(segments) {
     const n = segments.length;
     const step = 360 / n;
@@ -136,64 +324,13 @@ function drawWheel(segments) {
     }
     return svg;
 }
-function field(f, id) {
-    const input = el("input", "pg-promo-input");
-    input.id = id;
-    input.name = f.name;
-    input.type = f.type ?? "text";
-    input.required = f.required !== false;
-    input.placeholder = f.placeholder ?? f.label;
-    input.setAttribute("aria-label", f.label);
-    if (f.pattern)
-        input.pattern = f.pattern;
-    input.autocomplete = (f.autocomplete ?? (f.type === "email" ? "email" : f.type === "tel" ? "tel" : f.name === "name" ? "name" : "on"));
-    if (f.type === "tel")
-        input.inputMode = "tel";
-    return input;
-}
-function consent(c) {
-    const label = el("label", "pg-promo-consent");
-    const box = el("input");
-    box.type = "checkbox";
-    box.name = c.name;
-    box.required = !!c.required;
-    const text = el("span");
-    text.innerHTML = c.html;
-    label.append(box, text);
-    return label;
-}
-function copyText(text, from) {
-    if (navigator.clipboard?.writeText)
-        return navigator.clipboard.writeText(text);
-    // Without the clipboard API (an http page, an old browser): select and copy.
-    const range = document.createRange();
-    range.selectNodeContents(from);
-    const selection = getSelection();
-    selection?.removeAllRanges();
-    selection?.addRange(range);
-    document.execCommand("copy");
-    return Promise.resolve();
-}
-// --- The wheel. ---
 /** Opens a wheel; a window already open closes first. */
 export function openWheel(options) {
     const L = { ...LABELS, ...options.labels };
     const segments = options.segments;
     const layout = options.layout ?? "side";
-    const n = segments.length;
-    const step = 360 / n;
-    const key = `pg-promo-${++uid}`;
-    document.querySelectorAll("dialog.pg-promo[open]").forEach((d) => d.close());
-    const dialog = el("dialog", "pg-promo pg-promo-wheel");
-    dialog.setAttribute("data-pg-promo-layout", layout);
-    dialog.setAttribute("aria-labelledby", `${key}-title`);
-    // Lenis leaves the wheel's own scrolling alone.
-    dialog.setAttribute("data-lenis-prevent", "");
-    const panel = el("div", "pg-promo-panel");
-    const close = el("button", "pg-promo-close");
-    close.type = "button";
-    close.setAttribute("aria-label", L.close);
-    close.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+    const step = 360 / segments.length;
+    const w = promoWindow("wheel", layout, options, L, L.spin, L.spinning);
     // The wheel: the disc turns; the pointer and the hub stay where they are.
     const stage = el("div", "pg-promo-wheel-stage");
     const wheel = el("div", "pg-promo-wheel-disc");
@@ -212,33 +349,12 @@ export function openWheel(options) {
     }
     wheel.append(svg, pointer, hub);
     stage.append(wheel);
-    const body = el("div", "pg-promo-body");
-    const title = el("h2", "pg-promo-title", options.title ?? "");
-    title.id = `${key}-title`;
-    const text = el("p", "pg-promo-text", options.text ?? "");
-    if (!options.text)
-        text.hidden = true;
-    const form = el("form", "pg-promo-form");
-    (options.fields ?? []).forEach((f, i) => form.append(field(f, `${key}-f${i}`)));
-    (options.consents ?? []).forEach((c) => form.append(consent(c)));
-    const error = el("p", "pg-promo-error", L.error);
-    error.setAttribute("role", "alert");
-    error.hidden = true;
-    const button = el("button", "pg-promo-button", options.button ?? L.spin);
-    button.type = "submit";
-    form.append(error, button);
-    body.append(title, text, form);
-    panel.append(close, stage, body);
-    dialog.append(panel);
-    document.body.append(dialog);
-    // --- Turning. ---
+    w.panel.append(stage, w.body);
     let rotation = 0;
     let won = -1;
-    let result = options.id ? getPromoResult(options.id) : null;
-    let busy = false;
     // Where the pointer is, in degrees — 0 three o'clock, -90 the top — as
     // the stylesheet says for the shape on screen.
-    const pointerAngle = () => parseFloat(getComputedStyle(dialog).getPropertyValue("--pg-promo-wheel-pointer")) || 0;
+    const pointerAngle = () => parseFloat(getComputedStyle(w.dialog).getPropertyValue("--pg-promo-wheel-pointer")) || 0;
     // The rotation that brings slice i under the pointer, past `from` by
     // whole turns, a little off the slice's middle as a real wheel would be.
     function landing(i, from, turns, jitter) {
@@ -261,115 +377,57 @@ export function openWheel(options) {
         svg.querySelectorAll("[data-pg-promo-won]").forEach((s) => s.removeAttribute("data-pg-promo-won"));
         svg.querySelector(`.pg-promo-wheel-slice:nth-of-type(${i + 1})`)?.setAttribute("data-pg-promo-won", "");
     }
-    // The shape follows the screen: on a narrow one, every layout a sheet.
-    const shape = () => {
-        dialog.setAttribute("data-pg-promo-shape", narrow() ? "sheet" : layout);
-        if (won >= 0 && !busy)
+    // The shape follows the screen, and the pointer with it: the prize
+    // stays under the pointer.
+    w.shape(() => {
+        if (won >= 0)
             turn(landing(won, 0, 0, 0), 0);
-    };
-    shape();
-    addEventListener("resize", shape);
-    // --- The result. ---
-    function showResult(r) {
-        dialog.setAttribute("data-pg-promo-state", "result");
-        const box = el("div", "pg-promo-result");
-        box.setAttribute("role", "status");
-        const h = el("h2", "pg-promo-title", r.title);
-        h.id = `${key}-title`;
-        box.append(h);
-        if (r.text)
-            box.append(el("p", "pg-promo-text", r.text));
-        let first = null;
-        if (r.code) {
-            const ticket = el("div", "pg-promo-code");
-            const value = el("span", "pg-promo-code-value", r.code);
-            ticket.append(value);
-            const copy = el("button", "pg-promo-button", L.copy);
-            copy.type = "button";
-            let timer = 0;
-            copy.addEventListener("click", () => {
-                copyText(r.code, value).then(() => {
-                    copy.textContent = L.copied;
-                    copy.setAttribute("data-pg-promo-copied", "");
-                    clearTimeout(timer);
-                    timer = window.setTimeout(() => {
-                        copy.textContent = L.copy;
-                        copy.removeAttribute("data-pg-promo-copied");
-                    }, 2000);
-                });
-            });
-            box.append(ticket, copy);
-            first = copy;
-        }
-        const go = el("button", r.code ? "pg-promo-link" : "pg-promo-button", L.continue);
-        go.type = "button";
-        go.addEventListener("click", () => dialog.close());
-        box.append(go);
-        body.replaceChildren(box);
-        (first ?? go).focus();
-    }
-    form.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        if (busy)
-            return;
-        const values = {};
-        for (const input of form.querySelectorAll("input"))
-            values[input.name] = input.type === "checkbox" ? input.checked : input.value.trim();
-        busy = true;
-        error.hidden = true;
-        button.disabled = true;
-        button.textContent = L.spinning;
-        dialog.setAttribute("data-pg-promo-state", "spinning");
-        let r;
-        try {
-            r = await options.spin(values);
-        }
-        catch (err) {
-            console.error(err);
-            busy = false;
-            button.disabled = false;
-            button.textContent = options.button ?? L.spin;
-            dialog.removeAttribute("data-pg-promo-state");
-            error.hidden = false;
-            return;
-        }
+    });
+    w.onSubmit(options.spin, async (r) => {
         const i = Math.max(0, segments.findIndex((s) => s.id === r.segment));
         const fast = reduced();
         const ms = fast ? 600 : options.duration ?? 5000;
         await turn(landing(i, rotation, fast ? 1 : 6, (Math.random() - 0.5) * step * 0.6), ms);
-        busy = false;
         mark(i);
-        result = r;
-        if (options.id)
-            remember(options.id, r);
-        showResult(r);
-        options.onResult?.(r);
     });
+    const handle = w.open();
     // Opened before: the wheel where it stopped, and the code it gave.
-    if (result) {
-        const i = segments.findIndex((s) => s.id === result.segment);
+    const before = w.result();
+    if (before) {
+        const i = segments.findIndex((s) => s.id === before.segment);
         if (i >= 0) {
             mark(i);
             turn(landing(i, 0, 0, 0), 0);
         }
     }
-    // --- Open and close. ---
-    close.addEventListener("click", () => dialog.close());
-    // A click on the backdrop lands on the dialog itself.
-    dialog.addEventListener("click", (e) => {
-        if (e.target === dialog)
-            dialog.close();
-    });
-    dialog.addEventListener("close", () => {
-        removeEventListener("resize", shape);
-        options.onClose?.(result);
-        // Gone once it has faded out.
-        setTimeout(() => dialog.remove(), 500);
-    }, { once: true });
-    dialog.showModal();
-    if (result)
-        showResult(result);
-    else
-        form.querySelector("input")?.focus();
-    return { dialog, close: () => dialog.close() };
+    return handle;
+}
+// --- The sign-up code. ---
+/** Opens a sign-up form that gives a code; a window already open closes first. */
+export function openSignup(options) {
+    const L = { ...LABELS, ...options.labels };
+    const layout = options.layout ?? "modal";
+    const fields = options.fields ?? [{ name: "email", label: L.email, type: "email" }];
+    const w = promoWindow("signup", layout, { ...options, fields }, L, L.claim, L.claiming);
+    if (options.image) {
+        const group = el("div", "pg-imageGroup pg-promo-signup-image");
+        const img = el("img");
+        img.src = options.image;
+        img.alt = options.imageAlt ?? "";
+        group.append(img);
+        w.panel.append(group);
+        w.dialog.setAttribute("data-pg-promo-image", "");
+    }
+    if (options.offer)
+        w.body.prepend(el("p", "pg-promo-offer", options.offer));
+    if (options.decline) {
+        const no = el("button", "pg-promo-link", options.decline);
+        no.type = "button";
+        no.addEventListener("click", () => w.dialog.close());
+        w.form.append(no);
+    }
+    w.panel.append(w.body);
+    w.shape();
+    w.onSubmit(options.submit);
+    return w.open();
 }

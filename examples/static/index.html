@@ -6,7 +6,7 @@
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>promo — example</title>
-        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/promo@0.2.0/index.css" />
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/promo@0.3.0/index.css" />
         <script>
             // Light or dark before the first paint: the switch's choice — one for
             // every example — or the system's.
@@ -267,7 +267,7 @@
 
             <section>
                 <h2>Formats</h2>
-                <p>The first one is here; the rest come one by one.</p>
+                <p>Two are here; the rest come one by one.</p>
             </section>
 
             <article class="card">
@@ -303,7 +303,7 @@
                     </div>
                 </div>
                 <div class="actions">
-                    <button type="button" class="button" data-show="first">Show the wheel</button>
+                    <button type="button" class="button" data-show="wheel">Show the wheel</button>
                     <button type="button" class="button secondary" data-forget>Start over</button>
                 </div>
                 <p class="note">
@@ -320,6 +320,60 @@ openWheel({
     fields: [{ name: "name", label: "Full name" }, { name: "phone", label: "Phone", type: "tel" }],
     consents: [{ name: "kvkk", html: "I have read the &lt;a href=…&gt;privacy notice&lt;/a&gt;.", required: true }],
     spin: (values) => fetch("/api/wheel", { method: "POST", body: JSON.stringify(values) }).then((r) => r.json()),
+});</code></pre>
+            </article>
+
+            <article class="card">
+                <div>
+                    <h3>The sign-up code</h3>
+                    <p>
+                        An offer, a short form, a code to copy — and a way to say no. <code>submit</code> sends the
+                        form to the site, which makes the code; this page stands in for one.
+                    </p>
+                </div>
+                <div class="settings">
+                    <div class="setting">
+                        <span>Layout</span>
+                        <div class="choice" role="group" aria-label="Layout" data-set="sLayout">
+                            <button type="button" data-value="modal">Modal</button>
+                            <button type="button" data-value="sheet">Sheet</button>
+                        </div>
+                    </div>
+                    <div class="setting">
+                        <span>Asks for</span>
+                        <div class="choice" role="group" aria-label="Asks for" data-set="sAsks">
+                            <button type="button" data-value="email">E-mail</button>
+                            <button type="button" data-value="both">E-mail and phone</button>
+                        </div>
+                    </div>
+                    <div class="setting">
+                        <span>A picture</span>
+                        <div class="choice" role="group" aria-label="A picture" data-set="sImage">
+                            <button type="button" data-value="image">Beside the form</button>
+                            <button type="button" data-value="none">None</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="actions">
+                    <button type="button" class="button" data-show="signup">Show the form</button>
+                    <button type="button" class="button secondary" data-forget>Start over</button>
+                </div>
+                <p class="note">
+                    One code a visitor, as with the wheel: opened again, it shows the code it gave. The phone is
+                    optional when asked with the e-mail. On a narrow screen it opens as a sheet, the picture a band
+                    across the top.
+                </p>
+                <pre><code>import { openSignup } from "@plusguard/promo";
+
+openSignup({
+    id: "first-order",
+    offer: "10% off",
+    title: "On your first order",
+    image: "/promo/gift.jpg",
+    fields: [{ name: "email", label: "E-mail", type: "email" }],
+    consents: [{ name: "kvkk", html: "I have read the &lt;a href=…&gt;privacy notice&lt;/a&gt;.", required: true }],
+    decline: "No thanks, I don't want a discount",
+    submit: (values) => fetch("/api/signup", { method: "POST", body: JSON.stringify(values) }).then((r) => r.json()),
 });</code></pre>
             </article>
 
@@ -346,14 +400,14 @@ openWheel({
         </main>
 
         <script type="module">
-            import { openWheel, forgetPromo } from "https://cdn.jsdelivr.net/npm/@plusguard/promo@0.2.0/dist/index.js";
+            import { openWheel, openSignup, forgetPromo } from "https://cdn.jsdelivr.net/npm/@plusguard/promo@0.3.0/dist/index.js";
 
             // --- What the windows say, in both languages. ---
             const FORMATS = {
                 wheel: { tr: "Çark", en: "Wheel", ready: true },
                 scratch: { tr: "Kazı kartı", en: "Scratch cards" },
                 gift: { tr: "Hediye kutusu", en: "Gift boxes" },
-                signup: { tr: "Form karşılığı kod", en: "Sign-up code" },
+                signup: { tr: "Form karşılığı kod", en: "Sign-up code", ready: true },
                 products: { tr: "Kupon + ürünler", en: "Coupon + products" },
                 corner: { tr: "Köşe kartı", en: "Corner card" },
                 tab: { tr: "Kenar sekmesi", en: "Side tab" },
@@ -371,6 +425,7 @@ openWheel({
                     en: ["First visit", "Someone new to the store; after a few seconds, or once part of the page is scrolled."],
                     formats: ["wheel", "signup", "scratch", "tab"],
                     wheel: ["Çark Çevir, İndirimi Kazan!", "Spin the wheel, win a discount!"],
+                    signup: [["%10 indirim", "İlk siparişine özel", "E-postanı bırak, kodun hemen gelsin."], ["10% off", "On your first order", "Leave your e-mail and get your code now."]],
                 },
                 {
                     id: "returning",
@@ -385,6 +440,7 @@ openWheel({
                     en: ["About to leave", "On a computer the pointer heads for the top of the browser; on a phone, a quick scroll up or leaving the tab."],
                     formats: ["wheel", "signup", "scratch"],
                     wheel: ["Gitmeden bir çevir", "One spin before you go"],
+                    signup: [["%15 indirim", "Gitmeden önce", "Bu kod yalnız bugün geçerli."], ["15% off", "Before you go", "This code works today only."]],
                 },
                 {
                     id: "cart",
@@ -403,6 +459,7 @@ openWheel({
                     tr: ["Ürün inceleme", "Aynı ürüne bir süre bakıyor ya da ona tekrar dönüyor."],
                     en: ["Looking at a product", "Stays on a product for a while, or comes back to it."],
                     formats: ["signup", "corner"],
+                    signup: [["%10 indirim", "İncelediğin üründe", "Kodu sepette kullan."], ["10% off", "On the product you are looking at", "Use the code in your cart."]],
                 },
                 {
                     id: "threshold",
@@ -444,6 +501,7 @@ openWheel({
                     en: ["Not signed in", "A visitor without an account."],
                     formats: ["signup", "wheel"],
                     wheel: ["Üye ol, çarkı çevir", "Sign up and spin the wheel"],
+                    signup: [["150 TL", "Üye olana hoş geldin hediyesi", "Hesabını aç, kodun hemen gelsin."], ["₺150", "A welcome gift for signing up", "Open your account and get your code now."]],
                 },
             ];
 
@@ -467,10 +525,13 @@ openWheel({
                     name: "Ad Soyad",
                     phone: "Cep telefonu",
                     phoneHint: "5xx xxx xx xx",
+                    phoneOptional: "Cep telefonu (isteğe bağlı)",
                     email: "E-posta",
                     kvkk: 'Paylaştığım bilgilerin KVKK kapsamında işlenmesine ilişkin <a href="#">Aydınlatma Metni</a>\'ni okudum.',
                     etk: "Kampanya ve indirimlerden e-posta, SMS ve WhatsApp ile haberdar olmak istiyorum.",
-                    labels: { close: "Kapat", spin: "Çevir", spinning: "Çark dönüyor…", copy: "Kopyala", copied: "Kopyalandı", continue: "Alışverişe devam et", error: "Bir sorun oldu, tekrar dener misin?" },
+                    decline: "Hayır, indirim istemiyorum",
+                    ready: ["Kodun hazır!", "500 TL ve üzeri alışverişlerde geçerli."],
+                    labels: { close: "Kapat", spin: "Çevir", spinning: "Çark dönüyor…", claim: "Kodumu göster", claiming: "Bir saniye…", email: "E-posta", copy: "Kopyala", copied: "Kopyalandı", continue: "Alışverişe devam et", error: "Bir sorun oldu, tekrar dener misin?" },
                 },
                 en: {
                     text: "Today might be your lucky day.",
@@ -478,9 +539,12 @@ openWheel({
                     name: "Full name",
                     phone: "Phone",
                     phoneHint: "5xx xxx xx xx",
+                    phoneOptional: "Phone (optional)",
                     email: "E-mail",
                     kvkk: 'I have read the <a href="#">privacy notice</a> on how my details are used.',
                     etk: "Send me campaigns and discounts by e-mail, SMS and WhatsApp.",
+                    decline: "No thanks, I don't want a discount",
+                    ready: ["Your code is ready!", "On orders of ₺500 and more."],
                     labels: {},
                 },
             };
@@ -492,9 +556,16 @@ openWheel({
                     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#f39c1f"/><text x="32" y="41" font-family="system-ui,sans-serif" font-size="26" font-weight="800" text-anchor="middle" fill="#fff">CS</text></svg>',
                 );
 
+            // A picture beside the sign-up form, drawn here: a gift.
+            const GIFT =
+                "data:image/svg+xml," +
+                encodeURIComponent(
+                    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd8a8"/><stop offset="1" stop-color="#f76707"/></linearGradient></defs><rect width="400" height="500" fill="url(#g)"/><circle cx="330" cy="80" r="80" fill="#fff" opacity=".18"/><circle cx="50" cy="440" r="120" fill="#fff" opacity=".12"/><g transform="translate(110 170)"><rect x="0" y="70" width="180" height="140" rx="12" fill="#fff"/><rect x="-12" y="34" width="204" height="48" rx="12" fill="#fff4e6"/><rect x="80" y="34" width="20" height="176" fill="#e8590c"/><path d="M90 34C70-10 22-4 38 22C52 42 80 36 90 34C100 36 128 42 142 22C158-4 110-10 90 34Z" fill="#e8590c"/></g></svg>',
+                );
+
             // --- Settings: kept in this browser. ---
             const KEY = "pg-example-promo";
-            const defaults = { lang: "tr", layout: "side", asks: "phone", logo: "logo" };
+            const defaults = { lang: "tr", layout: "side", asks: "phone", logo: "logo", sLayout: "modal", sAsks: "email", sImage: "image" };
             let s = { ...defaults };
             try {
                 s = { ...defaults, ...JSON.parse(localStorage.getItem(KEY) || "{}") };
@@ -557,6 +628,34 @@ openWheel({
                 });
             }
 
+            function showSignup(scenario) {
+                const t = TEXT[s.lang];
+                const [offer, title, text] = scenario.signup[s.lang === "tr" ? 0 : 1];
+                const fields = [{ name: "email", label: t.email, type: "email" }];
+                if (s.sAsks === "both") fields.push({ name: "phone", label: t.phoneOptional, type: "tel", pattern: "[0-9 ]{10,14}", required: false });
+                openSignup({
+                    id: "example-signup-" + scenario.id,
+                    layout: s.sLayout,
+                    offer,
+                    title,
+                    text,
+                    image: s.sImage === "image" ? GIFT : undefined,
+                    fields,
+                    consents: [
+                        { name: "kvkk", html: t.kvkk, required: true },
+                        { name: "etk", html: t.etk },
+                    ],
+                    decline: t.decline,
+                    labels: t.labels,
+                    submit: async () => {
+                        await new Promise((r) => setTimeout(r, 400));
+                        return { title: t.ready[0], text: t.ready[1], code: code() };
+                    },
+                });
+            }
+
+            const show = { wheel: showWheel, signup: showSignup };
+
             // --- The table. ---
             const tbody = document.querySelector("[data-scenarios]");
             function paintTable() {
@@ -580,7 +679,7 @@ openWheel({
                                 const b = document.createElement("button");
                                 b.type = "button";
                                 b.textContent = `${name} ▸`;
-                                b.addEventListener("click", () => showWheel(sc));
+                                b.addEventListener("click", () => show[f](sc));
                                 list.append(b);
                             } else {
                                 const soon = document.createElement("span");
@@ -597,10 +696,8 @@ openWheel({
                 );
             }
 
-            document.querySelector("[data-show]").addEventListener("click", () => showWheel(SCENARIOS[0]));
-            document.querySelector("[data-forget]").addEventListener("click", () => {
-                forgetPromo();
-            });
+            document.querySelectorAll("[data-show]").forEach((b) => b.addEventListener("click", () => show[b.dataset.show](SCENARIOS[0])));
+            document.querySelectorAll("[data-forget]").forEach((b) => b.addEventListener("click", () => forgetPromo()));
 
             paintChoices();
             paintTable();

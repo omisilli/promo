@@ -4,7 +4,8 @@ Campaign formats for a store — a wheel, scratch cards, sign-up codes, exit
 and back-button offers, corner cards and side tabs — with a table of when
 to show each. No dependencies.
 
-The formats come one by one. Ready: **the wheel**.
+The formats come one by one. Ready: **the wheel** and **the sign-up
+code**.
 
 ```sh
 npm install @plusguard/promo
@@ -40,9 +41,9 @@ openWheel({
 ### Without a build step
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/promo@0.2.0/index.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/promo@0.3.0/index.css" />
 <script type="module">
-    import { openWheel } from "https://cdn.jsdelivr.net/npm/@plusguard/promo@0.2.0/dist/index.js";
+    import { openWheel, openSignup } from "https://cdn.jsdelivr.net/npm/@plusguard/promo@0.3.0/dist/index.js";
     openWheel({ /* … */ });
 </script>
 ```
@@ -112,7 +113,7 @@ after a close, never again after an order.
 | `button` | the button's word | `labels.spin` |
 | `logo` | an image in the middle of the wheel | none |
 | `duration` | how long it turns, in ms | `5000` (`600` reduced) |
-| `labels` | `close`, `spin`, `spinning`, `copy`, `copied`, `continue`, `error` | English |
+| `labels` | the words, for another language — see [Labels](#labels) | English |
 | `onResult` | `(result) => …` once it stops | — |
 | `onClose` | `(result or null) => …` | — |
 
@@ -123,9 +124,67 @@ The values `spin` gets: each field's `name` with its text, each consent's
 `name` with `true` or `false`. If `spin` throws, the form says
 `labels.error` and the visitor can try again.
 
-### CSS
+## The sign-up code
 
-Set on `:root` or `.pg-promo`:
+An offer, a short form, a code: "10% off your first order — leave your
+e-mail". The code shows at once, with a Copy button, and a link under the
+form lets the visitor say no.
+
+```ts
+import { openSignup } from "@plusguard/promo";
+
+openSignup({
+    id: "first-order",
+    offer: "10% off",
+    title: "On your first order",
+    text: "Leave your e-mail and get your code now.",
+    image: "/promo/gift.jpg",
+    fields: [
+        { name: "email", label: "E-mail", type: "email" },
+        { name: "phone", label: "Phone (optional)", type: "tel", required: false },
+    ],
+    consents: [{ name: "privacy", html: 'I have read the <a href="/privacy">privacy notice</a>.', required: true }],
+    decline: "No thanks, I don't want a discount",
+    submit: (values) =>
+        fetch("/api/signup", { method: "POST", body: JSON.stringify(values) }).then((r) => r.json()),
+});
+```
+
+- **The site makes the code.** `submit` gets the form's values and answers
+  `{ title, text?, code? }` — one code per e-mail, kept on its server.
+- **Remembered** like the wheel: with an `id`, opened again it shows the
+  code it gave.
+- **Two layouts.** `"modal"` — in the middle, the picture beside the form
+  (without one, a narrow card) · `"sheet"` — from the bottom, the picture a
+  band across the top. On a narrow screen, a sheet.
+- No `fields`: one e-mail field.
+
+| Option | | Default |
+|---|---|---|
+| `submit` | `(values) => result`, or a promise of one — the site's answer | — |
+| `layout` | `"modal"` or `"sheet"` | `"modal"` |
+| `offer` | large, above the title: `"10% off"` | none |
+| `image`, `imageAlt` | the picture | none |
+| `decline` | the words of the link that closes it | none |
+| `id`, `title`, `text`, `fields`, `consents`, `button`, `labels`, `onResult`, `onClose` | as for the wheel | |
+
+## Labels
+
+The words every window uses, in English unless given:
+
+| Label | | Default |
+|---|---|---|
+| `close` | the close button, read out | `Close` |
+| `spin`, `spinning` | the wheel's button, and while it turns | `Spin`, `Spinning…` |
+| `claim`, `claiming` | the sign-up button, and while it waits | `Show my code`, `One moment…` |
+| `email` | the sign-up's e-mail field, when it has no `fields` | `E-mail` |
+| `copy`, `copied` | the code's button | `Copy`, `Copied` |
+| `continue` | under the result | `Continue shopping` |
+| `error` | when `spin` or `submit` fails | `Something went wrong. Please try again.` |
+
+## CSS
+
+Every window, set on `:root` or `.pg-promo`:
 
 | Property | | Default |
 |---|---|---|
@@ -138,20 +197,22 @@ Set on `:root` or `.pg-promo`:
 | `--pg-promo-close-bg`, `--pg-promo-close-ink` | the close button | `#18181b`, `#fff` |
 | `--pg-promo-code-bg`, `--pg-promo-code-line` | the code ticket | `#e4e4e7`, `#71717a` |
 | `--pg-promo-error` | the form's error | `#dc2626` |
+| `--pg-promo-offer` | the sign-up's offer | `#d9480f` |
 | `--pg-promo-wheel-a`, `-b`, `-c` | the slices in turn (`c`: an odd last one) | `#f39c1f`, `#fff`, `#fbd38d` |
 | `--pg-promo-wheel-a-ink`, `-b-ink`, `-c-ink` | their words | `#18181b` |
 | `--pg-promo-wheel-rim`, `--pg-promo-wheel-peg`, `--pg-promo-wheel-hub` | the edge, the pegs, the middle | `#fff`, `rgb(0 0 0 / 0.18)`, `#fff` |
 | `--pg-promo-wheel-pointer-color`, `--pg-promo-wheel-won` | the pointer, the prize's outline | `#fff` |
 
 The window carries `data-pg-promo-layout`, `data-pg-promo-shape` (the
-layout it has now) and `data-pg-promo-state` (`spinning`, `result`) for
-your own styles. The logo sits in a `pg-imageGroup` box.
+layout it has now) and `data-pg-promo-state` (`working`, `result`) for
+your own styles; a sign-up with a picture, `data-pg-promo-image`. The
+wheel's logo and the sign-up's picture sit in a `pg-imageGroup` box.
 
 ## Examples
 
 [`examples/static`](examples/static) — open `index.html` by
-double-clicking; the package comes from jsDelivr. The wheel with every
-setting, and the table of scenarios — Turkish and English — with a button
+double-clicking; the package comes from jsDelivr. The wheel and the
+sign-up code with every setting, and the table of scenarios — Turkish and English — with a button
 for each format that is ready. The windows speak Turkish or English.
 
 [`examples/react/Example.tsx`](examples/react/Example.tsx) — the same

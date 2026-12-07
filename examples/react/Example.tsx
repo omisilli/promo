@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { forgetPromo, openWheel, type PromoHandle } from "@plusguard/promo";
+import { forgetPromo, openSignup, openWheel, type PromoHandle } from "@plusguard/promo";
 import "@plusguard/promo/index.css";
 
 /*
@@ -14,14 +14,22 @@ import "@plusguard/promo/index.css";
  */
 
 type Lang = "tr" | "en";
-type Settings = { lang: Lang; layout: "side" | "modal" | "sheet"; asks: "phone" | "email"; logo: "logo" | "none" };
+type Settings = {
+    lang: Lang;
+    layout: "side" | "modal" | "sheet";
+    asks: "phone" | "email";
+    logo: "logo" | "none";
+    sLayout: "modal" | "sheet";
+    sAsks: "email" | "both";
+    sImage: "image" | "none";
+};
 
 // --- What the windows say, in both languages. ---
 const FORMATS: Record<string, { tr: string; en: string; ready?: boolean }> = {
     wheel: { tr: "Çark", en: "Wheel", ready: true },
     scratch: { tr: "Kazı kartı", en: "Scratch cards" },
     gift: { tr: "Hediye kutusu", en: "Gift boxes" },
-    signup: { tr: "Form karşılığı kod", en: "Sign-up code" },
+    signup: { tr: "Form karşılığı kod", en: "Sign-up code", ready: true },
     products: { tr: "Kupon + ürünler", en: "Coupon + products" },
     corner: { tr: "Köşe kartı", en: "Corner card" },
     tab: { tr: "Kenar sekmesi", en: "Side tab" },
@@ -38,6 +46,8 @@ type Scenario = {
     en: [string, string];
     formats: string[];
     wheel?: [string, string];
+    /** The sign-up code's offer, title and text: Turkish, English. */
+    signup?: [[string, string, string], [string, string, string]];
     layout?: Settings["layout"];
 };
 
@@ -48,6 +58,7 @@ const SCENARIOS: Scenario[] = [
         en: ["First visit", "Someone new to the store; after a few seconds, or once part of the page is scrolled."],
         formats: ["wheel", "signup", "scratch", "tab"],
         wheel: ["Çark Çevir, İndirimi Kazan!", "Spin the wheel, win a discount!"],
+        signup: [["%10 indirim", "İlk siparişine özel", "E-postanı bırak, kodun hemen gelsin."], ["10% off", "On your first order", "Leave your e-mail and get your code now."]],
     },
     {
         id: "returning",
@@ -62,6 +73,7 @@ const SCENARIOS: Scenario[] = [
         en: ["About to leave", "On a computer the pointer heads for the top of the browser; on a phone, a quick scroll up or leaving the tab."],
         formats: ["wheel", "signup", "scratch"],
         wheel: ["Gitmeden bir çevir", "One spin before you go"],
+        signup: [["%15 indirim", "Gitmeden önce", "Bu kod yalnız bugün geçerli."], ["15% off", "Before you go", "This code works today only."]],
     },
     {
         id: "cart",
@@ -80,6 +92,7 @@ const SCENARIOS: Scenario[] = [
         tr: ["Ürün inceleme", "Aynı ürüne bir süre bakıyor ya da ona tekrar dönüyor."],
         en: ["Looking at a product", "Stays on a product for a while, or comes back to it."],
         formats: ["signup", "corner"],
+        signup: [["%10 indirim", "İncelediğin üründe", "Kodu sepette kullan."], ["10% off", "On the product you are looking at", "Use the code in your cart."]],
     },
     {
         id: "threshold",
@@ -121,6 +134,7 @@ const SCENARIOS: Scenario[] = [
         en: ["Not signed in", "A visitor without an account."],
         formats: ["signup", "wheel"],
         wheel: ["Üye ol, çarkı çevir", "Sign up and spin the wheel"],
+        signup: [["150 TL", "Üye olana hoş geldin hediyesi", "Hesabını aç, kodun hemen gelsin."], ["₺150", "A welcome gift for signing up", "Open your account and get your code now."]],
     },
 ];
 
@@ -145,10 +159,13 @@ const TEXT = {
         name: "Ad Soyad",
         phone: "Cep telefonu",
         phoneHint: "5xx xxx xx xx",
+        phoneOptional: "Cep telefonu (isteğe bağlı)",
         email: "E-posta",
         kvkk: 'Paylaştığım bilgilerin KVKK kapsamında işlenmesine ilişkin <a href="#">Aydınlatma Metni</a>\'ni okudum.',
         etk: "Kampanya ve indirimlerden e-posta, SMS ve WhatsApp ile haberdar olmak istiyorum.",
-        labels: { close: "Kapat", spin: "Çevir", spinning: "Çark dönüyor…", copy: "Kopyala", copied: "Kopyalandı", continue: "Alışverişe devam et", error: "Bir sorun oldu, tekrar dener misin?" },
+        decline: "Hayır, indirim istemiyorum",
+        ready: ["Kodun hazır!", "500 TL ve üzeri alışverişlerde geçerli."],
+        labels: { close: "Kapat", spin: "Çevir", spinning: "Çark dönüyor…", claim: "Kodumu göster", claiming: "Bir saniye…", email: "E-posta", copy: "Kopyala", copied: "Kopyalandı", continue: "Alışverişe devam et", error: "Bir sorun oldu, tekrar dener misin?" },
     },
     en: {
         text: "Today might be your lucky day.",
@@ -156,9 +173,12 @@ const TEXT = {
         name: "Full name",
         phone: "Phone",
         phoneHint: "5xx xxx xx xx",
+        phoneOptional: "Phone (optional)",
         email: "E-mail",
         kvkk: 'I have read the <a href="#">privacy notice</a> on how my details are used.',
         etk: "Send me campaigns and discounts by e-mail, SMS and WhatsApp.",
+        decline: "No thanks, I don't want a discount",
+        ready: ["Your code is ready!", "On orders of ₺500 and more."],
         labels: {},
     },
 };
@@ -170,6 +190,13 @@ const LOGO =
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#f39c1f"/><text x="32" y="41" font-family="system-ui,sans-serif" font-size="26" font-weight="800" text-anchor="middle" fill="#fff">CS</text></svg>',
     );
 
+// A picture beside the sign-up form, drawn here: a gift.
+const GIFT =
+    "data:image/svg+xml," +
+    encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd8a8"/><stop offset="1" stop-color="#f76707"/></linearGradient></defs><rect width="400" height="500" fill="url(#g)"/><circle cx="330" cy="80" r="80" fill="#fff" opacity=".18"/><circle cx="50" cy="440" r="120" fill="#fff" opacity=".12"/><g transform="translate(110 170)"><rect x="0" y="70" width="180" height="140" rx="12" fill="#fff"/><rect x="-12" y="34" width="204" height="48" rx="12" fill="#fff4e6"/><rect x="80" y="34" width="20" height="176" fill="#e8590c"/><path d="M90 34C70-10 22-4 38 22C52 42 80 36 90 34C100 36 128 42 142 22C158-4 110-10 90 34Z" fill="#e8590c"/></g></svg>',
+    );
+
 // --- The site's server, played here: a prize by weight, a code. ---
 function pick() {
     let n = Math.random() * PRIZES.reduce((t, p) => t + p.weight, 0);
@@ -179,7 +206,7 @@ const code = () => Array.from({ length: 9 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ2345
 
 // --- Settings: kept in this browser. ---
 const KEY = "pg-example-promo";
-const DEFAULTS: Settings = { lang: "tr", layout: "side", asks: "phone", logo: "logo" };
+const DEFAULTS: Settings = { lang: "tr", layout: "side", asks: "phone", logo: "logo", sLayout: "modal", sAsks: "email", sImage: "image" };
 
 function Choice<K extends keyof Settings>({ label, name, options, s, set }: { label: string; name: K; options: [Settings[K], string][]; s: Settings; set: (s: Settings) => void }) {
     return (
@@ -248,6 +275,37 @@ export default function PromoExample() {
         });
     }
 
+    function showSignup(scenario: Scenario) {
+        const t = TEXT[s.lang];
+        const [offer, title, text] = scenario.signup![s.lang === "tr" ? 0 : 1];
+        open.current = openSignup({
+            id: "example-signup-" + scenario.id,
+            layout: s.sLayout,
+            offer,
+            title,
+            text,
+            image: s.sImage === "image" ? GIFT : undefined,
+            fields: [
+                { name: "email", label: t.email, type: "email" },
+                ...(s.sAsks === "both" ? [{ name: "phone", label: t.phoneOptional, type: "tel" as const, pattern: "[0-9 ]{10,14}", required: false }] : []),
+            ],
+            consents: [
+                { name: "kvkk", html: t.kvkk, required: true },
+                { name: "etk", html: t.etk },
+            ],
+            decline: t.decline,
+            labels: t.labels,
+            // In a store: fetch("/api/signup", { method: "POST", body: JSON.stringify(values) }).then((r) => r.json())
+            submit: async () => {
+                await new Promise((r) => setTimeout(r, 400));
+                return { title: t.ready[0], text: t.ready[1], code: code() };
+            },
+            onClose: () => (open.current = null),
+        });
+    }
+
+    const show: Record<string, (sc: Scenario) => void> = { wheel: showWheel, signup: showSignup };
+
     return (
         <main className="page">
             <header>
@@ -259,7 +317,7 @@ export default function PromoExample() {
 
             <section>
                 <h2>Formats</h2>
-                <p>The first one is here; the rest come one by one.</p>
+                <p>Two are here; the rest come one by one.</p>
             </section>
 
             <article className="card">
@@ -284,6 +342,31 @@ export default function PromoExample() {
                 </div>
                 <p className="note">
                     Each visitor spins once: the result is kept in this browser, and the wheel opened again shows the same code. Start over forgets it. On a narrow screen every layout opens as a sheet.
+                </p>
+            </article>
+
+            <article className="card">
+                <div>
+                    <h3>The sign-up code</h3>
+                    <p>
+                        An offer, a short form, a code to copy — and a way to say no. <code>submit</code> sends the form to the site, which makes the code; this page stands in for one.
+                    </p>
+                </div>
+                <div className="settings">
+                    <Choice label="Layout" name="sLayout" s={s} set={set} options={[["modal", "Modal"], ["sheet", "Sheet"]]} />
+                    <Choice label="Asks for" name="sAsks" s={s} set={set} options={[["email", "E-mail"], ["both", "E-mail and phone"]]} />
+                    <Choice label="A picture" name="sImage" s={s} set={set} options={[["image", "Beside the form"], ["none", "None"]]} />
+                </div>
+                <div className="actions">
+                    <button type="button" className="button" onClick={() => showSignup(SCENARIOS[0])}>
+                        Show the form
+                    </button>
+                    <button type="button" className="button secondary" onClick={() => forgetPromo()}>
+                        Start over
+                    </button>
+                </div>
+                <p className="note">
+                    One code a visitor, as with the wheel: opened again, it shows the code it gave. The phone is optional when asked with the e-mail. On a narrow screen it opens as a sheet, the picture a band across the top.
                 </p>
             </article>
 
@@ -315,7 +398,7 @@ export default function PromoExample() {
                                         {sc.formats.map((f) => {
                                             const name = `${FORMATS[f].tr} · ${FORMATS[f].en}`;
                                             return FORMATS[f].ready ? (
-                                                <button key={f} type="button" onClick={() => showWheel(sc)}>
+                                                <button key={f} type="button" onClick={() => show[f](sc)}>
                                                     {name} ▸
                                                 </button>
                                             ) : (

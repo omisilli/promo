@@ -1,7 +1,29 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { forgetPromo, openScratch, openSignup, openWheel, showCartGoal, showCorner, showTab, type GoalHandle, type PromoHandle, type PromoResult, type TabHandle } from "@plusguard/promo";
+import {
+    forgetPromo,
+    getPromoSeen,
+    openApp,
+    openGifts,
+    openNotice,
+    openPicks,
+    openScratch,
+    openSignup,
+    openWheel,
+    promoOrdered,
+    shouldShowPromo,
+    showAwayTitle,
+    showBar,
+    showCartGoal,
+    showCorner,
+    showCountdown,
+    showTab,
+    type GoalHandle,
+    type PromoHandle,
+    type PromoResult,
+    type TabHandle,
+} from "@plusguard/promo";
 import "@plusguard/promo/index.css";
 
 /*
@@ -33,22 +55,44 @@ type Settings = {
     cAfter: "tab" | "none";
     gPlace: "cart" | "top" | "bottom";
     gSteps: "one" | "tiers";
+    pLayout: "modal" | "sheet" | "page";
+    pKind: "back" | "cart" | "added";
+    pAdd: "add" | "none";
+    dPlace: "inline" | "top" | "bottom";
+    dEnds: "date" | "minutes";
+    dWith: "code" | "action" | "none";
+    bLayout: "modal" | "sheet";
+    bBoxes: "3" | "4";
+    bAsks: "email" | "none";
+    nLayout: "modal" | "sheet";
+    nImage: "clear" | "fog" | "none";
+    nWith: "code" | "action";
+    rPlace: "flow" | "sticky";
+    rMessages: "one" | "three";
+    rClock: "tonight" | "none";
+    aLayout: "modal" | "sheet";
+    aDevice: "auto" | "computer" | "ios";
+    wWords: "one" | "two";
+    wIcon: "own" | "gift";
+    fVisit: "1" | "2" | "0";
+    fClose: "1" | "7" | "0";
+    fOrder: "never" | "still";
 };
 
 // --- What the windows say, in both languages. ---
 const FORMATS: Record<string, { tr: string; en: string; ready?: boolean }> = {
     wheel: { tr: "Çark", en: "Wheel", ready: true },
     scratch: { tr: "Kazı kartı", en: "Scratch cards", ready: true },
-    gift: { tr: "Hediye kutusu", en: "Gift boxes" },
+    gift: { tr: "Hediye kutusu", en: "Gift boxes", ready: true },
     signup: { tr: "Form karşılığı kod", en: "Sign-up code", ready: true },
-    products: { tr: "Kupon + ürünler", en: "Coupon + products" },
+    products: { tr: "Kupon + ürünler", en: "Coupon + products", ready: true },
     corner: { tr: "Köşe kartı", en: "Corner card", ready: true },
     tab: { tr: "Kenar sekmesi", en: "Side tab", ready: true },
-    countdown: { tr: "Geri sayım", en: "Countdown" },
-    bar: { tr: "Üst şerit", en: "Top bar" },
+    countdown: { tr: "Geri sayım", en: "Countdown", ready: true },
+    bar: { tr: "Üst şerit", en: "Top bar", ready: true },
     shipping: { tr: "Kargo çubuğu", en: "Cart goal bar", ready: true },
-    notice: { tr: "Duyuru", en: "Announcement" },
-    app: { tr: "Uygulama + QR", en: "App + QR" },
+    notice: { tr: "Duyuru", en: "Announcement", ready: true },
+    app: { tr: "Uygulama + QR", en: "App + QR", ready: true },
 };
 
 type Scenario = {
@@ -62,6 +106,12 @@ type Scenario = {
     /** The scratch card's title and text: Turkish, English. */
     scratch?: [[string, string], [string, string]];
     tiles?: number;
+    /** The gift boxes' title and text: Turkish, English. */
+    gift?: [[string, string], [string, string]];
+    /** Which announcement. */
+    notice?: Notice;
+    /** false: the scratch card asks for nothing — the store knows them. */
+    scratchAsks?: boolean;
     /** The corner card: badge, title, text — Turkish, English; what it shows. */
     corner?: [[string, string, string], [string, string, string]];
     cornerKind?: "code" | "dress" | "belt" | "trust";
@@ -78,6 +128,7 @@ const SCENARIOS: Scenario[] = [
         en: ["First visit", "Someone new to the store; after a few seconds, or once part of the page is scrolled."],
         formats: ["wheel", "signup", "scratch", "tab"],
         wheel: ["Çark Çevir, İndirimi Kazan!", "Spin the wheel, win a discount!"],
+        gift: [["Hoş geldin hediyen", "Bir kutu seç, içindeki senin."], ["A welcome gift", "Pick a box — what is inside is yours."]],
         scratch: [["Kazı, kazan!", "Kartı kazı, altındaki indirim senin."], ["Scratch and win!", "Scratch the card — the discount under it is yours."]],
         signup: [["%10 indirim", "İlk siparişine özel", "E-postanı bırak, kodun hemen gelsin."], ["10% off", "On your first order", "Leave your e-mail and get your code now."]],
     },
@@ -122,6 +173,7 @@ const SCENARIOS: Scenario[] = [
         tr: ["Ödeme sayfasından çıkış", "Ödeme adımında ayrılmak üzere — burada indirimden çok güven işe yarar: kargo, iade, güvenli ödeme."],
         en: ["Leaving the checkout", "About to leave the payment step — trust works better than a discount here: shipping, returns, safe payment."],
         formats: ["notice", "corner"],
+        notice: "trust",
     },
     {
         id: "coupon",
@@ -160,6 +212,7 @@ const SCENARIOS: Scenario[] = [
         tr: ["Sepet tutarı eşiği", "Ücretsiz kargoya ya da bir sonraki indirime kalan tutar."],
         en: ["Close to a cart threshold", "What is left to free shipping or to the next discount."],
         formats: ["shipping", "notice"],
+        notice: "shipping",
         goalTiers: true,
     },
     {
@@ -184,6 +237,7 @@ const SCENARIOS: Scenario[] = [
         tr: ["Kampanya linkinden gelen", "Reklam, e-posta ya da sosyal medya bağlantısından (UTM) geliyor."],
         en: ["From a campaign link", "Arrives from an ad, an e-mail or a social post (UTM)."],
         formats: ["wheel", "notice"],
+        notice: "ad",
         wheel: ["Reklamdan gelene özel çark", "A wheel for our ad's visitors"],
     },
     {
@@ -192,6 +246,7 @@ const SCENARIOS: Scenario[] = [
         en: ["A date range", "Black Friday, the end of the year — closes by itself when it is over."],
         formats: ["bar", "countdown", "scratch", "gift"],
         scratch: [["Black Friday kartı", "Üç aynısı gelirse indirim senin."], ["The Black Friday card", "Three of a kind and the discount is yours."]],
+        gift: [["Yeni yıl hediyen burada", "Bir kutu seç, içindeki senin."], ["Your New Year gift is here", "Pick a box — what is inside is yours."]],
         tiles: 3,
     },
     {
@@ -217,6 +272,7 @@ const SCENARIOS: Scenario[] = [
         formats: ["signup", "scratch"],
         signup: [["%15 indirim", "Bir sonraki siparişine", "Arkadaşını getir, ikiniz de %15 kazanın."], ["15% off", "On your next order", "Bring a friend and you both get 15% off."]],
         scratch: [["Teşekkürler! Bir kart da bizden", "Kazı, bir sonraki siparişindeki indirimini gör."], ["Thank you! A card from us", "Scratch it to see your discount on your next order."]],
+        scratchAsks: false,
     },
 ];
 
@@ -250,7 +306,8 @@ const TEXT = {
         goals: ["Ücretsiz kargo", "%5 indirim", "%10 indirim"],
         money: (n: number) => `${n.toLocaleString("tr-TR")} TL`,
         ready: ["Kodun hazır!", "500 TL ve üzeri alışverişlerde geçerli."],
-        labels: { close: "Kapat", spin: "Çevir", spinning: "Çark dönüyor…", claim: "Kodumu göster", claiming: "Bir saniye…", start: "Kartımı al", starting: "Bir saniye…", scratch: "Kazımak için sürükle", revealAll: "Hepsini aç", goalLeft: "{goal} için {amount} daha", goalDone: "{goal} senin!", email: "E-posta", copy: "Kopyala", copied: "Kopyalandı", continue: "Alışverişe devam et", error: "Bir sorun oldu, tekrar dener misin?" },
+        claimText: "Kodunu almak için e-postanı bırak.",
+        labels: { close: "Kapat", spin: "Çevir", spinning: "Çark dönüyor…", claim: "Kodumu göster", claiming: "Bir saniye…", retry: "Tekrar dene", pick: "Bir kutu seç", scratch: "Kazımak için sürükle", revealAll: "Hepsini aç", add: "Sepete ekle", added: "Eklendi", days: "gün", hours: "saat", minutes: "dk", seconds: "sn", announcement: "Duyuru", previous: "Önceki", next: "Sonraki", scan: "Telefonunun kamerasıyla okut", getApp: "Uygulamayı indir", goalLeft: "{goal} için {amount} daha", goalDone: "{goal} senin!", email: "E-posta", copy: "Kopyala", copied: "Kopyalandı", continue: "Alışverişe devam et", error: "Bir sorun oldu, tekrar dener misin?" },
     },
     en: {
         text: "Today might be your lucky day.",
@@ -267,6 +324,7 @@ const TEXT = {
         goals: ["free shipping", "5% off", "10% off"],
         money: (n: number) => `₺${n.toLocaleString("en")}`,
         ready: ["Your code is ready!", "On orders of ₺500 and more."],
+        claimText: "Leave your e-mail to get your code.",
         labels: {},
     },
 };
@@ -285,10 +343,42 @@ const GIFT =
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd8a8"/><stop offset="1" stop-color="#f76707"/></linearGradient></defs><rect width="400" height="500" fill="url(#g)"/><circle cx="330" cy="80" r="80" fill="#fff" opacity=".18"/><circle cx="50" cy="440" r="120" fill="#fff" opacity=".12"/><g transform="translate(110 170)"><rect x="0" y="70" width="180" height="140" rx="12" fill="#fff"/><rect x="-12" y="34" width="204" height="48" rx="12" fill="#fff4e6"/><rect x="80" y="34" width="20" height="176" fill="#e8590c"/><path d="M90 34C70-10 22-4 38 22C52 42 80 36 90 34C100 36 128 42 142 22C158-4 110-10 90 34Z" fill="#e8590c"/></g></svg>',
     );
 
-// Pictures for the corner card's products, drawn here.
+// Pictures for the products, drawn here.
 const PICTURES = {
     dress: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="#efe9e1"/><path d="M48 22h24l4 14-6 6 14 56H36l14-56-6-6z" fill="#7a7a72"/></svg>',
     belt: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="#efe9e1"/><rect x="14" y="52" width="92" height="16" rx="3" fill="#6b5a4a"/><rect x="30" y="47" width="22" height="26" rx="3" fill="none" stroke="#c9a86a" stroke-width="5"/></svg>',
+    bag: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="#efe9e1"/><path d="M45 52c0-16 30-16 30 0" fill="none" stroke="#a8814f" stroke-width="5"/><path d="M32 52h56l-6 38H38z" fill="#d9b77a"/></svg>',
+    scarf: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="#efe9e1"/><path d="M30 34h60l-8 14H38z" fill="#b5485d"/><path d="M50 48h13l-4 46H46z" fill="#c9617a"/><path d="M62 48h12l7 40-12 4z" fill="#b5485d"/></svg>',
+};
+
+// The coupon with products: the best sellers, what is in the cart, what
+// goes with it — each with its own code.
+type Good = "dress" | "bag" | "scarf" | "belt";
+const GOODS: Record<Good, { price: number; was?: number; tr: string[]; en: string[] }> = {
+    dress: { price: 1250, was: 1560, tr: ["Keten Gömlek Elbise", "-%20"], en: ["Linen shirt dress", "-20%"] },
+    bag: { price: 690, tr: ["Hasır Çanta", "Çok satan"], en: ["Straw bag", "Best seller"] },
+    scarf: { price: 520, was: 650, tr: ["İpek Eşarp"], en: ["Silk scarf"] },
+    belt: { price: 450, tr: ["Deri Kemer"], en: ["Leather belt"] },
+};
+const PICKS: Record<Settings["pKind"], { code: string; goods: Good[]; tr: string[]; en: string[] }> = {
+    back: {
+        code: "KAL10",
+        goods: ["dress", "bag", "scarf", "belt"],
+        tr: ["Gitmeden önce bunlara bir bak", "Çok satanlar burada — kodun da hazır.", "Bugüne özel %10 indirim", "Yine de çık"],
+        en: ["Before you go, take a look", "Our best sellers — and a code for you.", "10% off — today only", "Leave anyway"],
+    },
+    cart: {
+        code: "SEPET5",
+        goods: ["dress", "belt"],
+        tr: ["Sepetin seni bekliyor", "Siparişini şimdi tamamla, %5 bizden.", "Sepete özel %5 indirim"],
+        en: ["Your cart is waiting", "Finish your order now and take 5% off.", "5% off your cart"],
+    },
+    added: {
+        code: "IKINCI15",
+        goods: ["belt", "bag", "scarf"],
+        tr: ["Bununla iyi gider", "Elbisenle birlikte al, ikincisinde %15 indirim.", "İkinci üründe %15 indirim"],
+        en: ["Goes well with it", "Take one with your dress — 15% off the second.", "15% off the second item"],
+    },
 };
 
 // The cart's products: a name, a price.
@@ -298,7 +388,75 @@ const PRODUCTS: [string, number][] = [
     ["Linen shirt dress", 750],
 ];
 
-const TAB = { wheel: ["Çarkı çevir", "Spin the wheel"], scratch: ["Kartını kazı", "Scratch your card"] };
+// The countdown: the campaign ends tonight, or the visitor has 15 minutes.
+const CLOCK: Record<Settings["dEnds"], { code: string; tr: string[]; en: string[] }> = {
+    date: {
+        code: "BUGUN20",
+        tr: ["Kampanya bu gece bitiyor", "Tüm ürünlerde %20 indirim.", "Alışverişe başla", "Kampanya bitti"],
+        en: ["The sale ends tonight", "20% off everything.", "Shop the sale", "The sale is over"],
+    },
+    minutes: {
+        code: "SEPET5",
+        tr: ["Sepetine özel %5", "Kod 15 dakika geçerli.", "Sepete git", "Süre doldu"],
+        en: ["5% off your cart", "The code is good for 15 minutes.", "Go to cart", "Time is up"],
+    },
+};
+
+const TAB = { wheel: ["Çarkı çevir", "Spin the wheel"], scratch: ["Kartını kazı", "Scratch your card"], gift: ["Hediyeni seç", "Pick your gift"] };
+
+// The announcement: a new collection, a word of trust, free shipping, an ad's welcome.
+const BANNER =
+    "data:image/svg+xml," +
+    encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd43b"/><stop offset="1" stop-color="#ff922b"/></linearGradient></defs><rect width="800" height="500" fill="url(#s)"/><circle cx="560" cy="190" r="110" fill="#fff3bf"/><path d="M0 330Q200 280 400 330T800 330V500H0Z" fill="#4dabf7"/><path d="M0 380Q200 340 400 380T800 380V500H0Z" fill="#228be6"/><path d="M0 440Q200 410 400 440T800 440V500H0Z" fill="#1971c2"/><g fill="#e8590c"><path d="M150 300l40-120 40 120z"/><rect x="186" y="170" width="8" height="140" fill="#862e9c"/></g></svg>',
+    );
+type Notice = "summer" | "trust" | "shipping" | "ad";
+const NOTICES: Record<Notice, { code?: string; tr: (string | null)[]; en: (string | null)[] }> = {
+    summer: {
+        code: "YAZ40",
+        tr: ["%40'a varan indirim", "Yaz koleksiyonu geldi", "Keten, hasır, ipek — yeni sezonun hepsi burada.", "Koleksiyonu gör"],
+        en: ["Up to 40% off", "The summer collection is here", "Linen, straw, silk — the whole new season.", "Shop the collection"],
+    },
+    trust: {
+        tr: [null, "Güvenle alışveriş", "Kargo bedava, 14 gün içinde koşulsuz iade, 256-bit SSL ile korunan ödeme.", "Ödemeye dön"],
+        en: [null, "Shop with peace of mind", "Free shipping, returns within 14 days, payment protected with 256-bit SSL.", "Back to payment"],
+    },
+    shipping: {
+        tr: ["1.000 TL üzeri", "Kargo bizden", "Sepetine birkaç ürün daha ekle, kargo ücretsiz olsun.", "Alışverişe devam et"],
+        en: ["Over ₺1,000", "Shipping is on us", "Add a few more things and shipping is free.", "Keep shopping"],
+    },
+    ad: {
+        code: "REKLAM15",
+        tr: ["%15 indirim", "Reklamdan gelene özel", "İlk siparişinde bu kodu kullan.", "Ürünlere bak"],
+        en: ["15% off", "For our ad's visitors", "Use this code on your first order.", "See the products"],
+    },
+};
+const WIPE = ["Görmek için sil", "Wipe to see"];
+
+// The top bar: free shipping, a code, easy returns — a clock to tonight.
+const BAR = {
+    tr: [{ text: "1.000 TL üzeri kargo bedava", href: "#shipping" }, { text: "İlk siparişine %10:", code: "MERHABA10" }, "14 gün içinde kolay iade"],
+    en: [{ text: "Free shipping over ₺1,000", href: "#shipping" }, { text: "10% off your first order:", code: "HELLO10" }, "Easy returns within 14 days"],
+};
+
+// The app: a QR on a computer, the store's button on a phone.
+const APP = {
+    tr: ["100 TL indirim", "Uygulamadaki ilk siparişine", "Uygulamayı indir, bu kodu ilk siparişinde kullan."],
+    en: ["₺100 off", "Your first order in the app", "Get the app and use this code on your first order."],
+};
+
+// The tab's title while the visitor is elsewhere.
+const AWAY = {
+    tr: ["🛍️ Sepetin seni bekliyor", "%10 indirim seni bekliyor"],
+    en: ["🛍️ Your cart is waiting", "10% off inside"],
+};
+const GIFT_ICON = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">🎁</text></svg>');
+
+const LIMIT = "example-limit";
+function ago(at: number) {
+    const m = Math.round((Date.now() - at) / 60000);
+    return m < 1 ? "just now" : m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`;
+}
 
 // --- The site's server, played here: a prize by weight, a code. ---
 function pick() {
@@ -309,7 +467,7 @@ const code = () => Array.from({ length: 9 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ2345
 
 // --- Settings: kept in this browser. ---
 const KEY = "pg-example-promo";
-const DEFAULTS: Settings = { lang: "tr", layout: "side", asks: "phone", logo: "logo", sLayout: "modal", sAsks: "email", sImage: "image", xLayout: "modal", xTiles: "one", xAsks: "email", tSide: "right", tOpens: "signup", tAfter: "tab", cCorner: "bottom-left", cKind: "returning", cAfter: "tab", gPlace: "cart", gSteps: "tiers" };
+const DEFAULTS: Settings = { lang: "tr", layout: "side", asks: "phone", logo: "logo", sLayout: "modal", sAsks: "email", sImage: "image", xLayout: "modal", xTiles: "one", xAsks: "email", tSide: "right", tOpens: "signup", tAfter: "tab", cCorner: "bottom-left", cKind: "returning", cAfter: "tab", gPlace: "cart", gSteps: "tiers", pLayout: "modal", pKind: "back", pAdd: "add", dPlace: "inline", dEnds: "date", dWith: "code", bLayout: "modal", bBoxes: "3", bAsks: "email", nLayout: "modal", nImage: "fog", nWith: "code", rPlace: "sticky", rMessages: "three", rClock: "tonight", aLayout: "modal", aDevice: "auto", wWords: "two", wIcon: "gift", fVisit: "1", fClose: "1", fOrder: "never" };
 
 function Choice<K extends keyof Settings>({ label, name, options, s, set }: { label: string; name: K; options: [Settings[K], string][]; s: Settings; set: (s: Settings) => void }) {
     return (
@@ -333,6 +491,13 @@ export default function PromoExample() {
     const corner = useRef<TabHandle | null>(null);
     const goal = useRef<GoalHandle | null>(null);
     const cart = useRef<HTMLDivElement>(null);
+    const clock = useRef<TabHandle | null>(null);
+    const spot = useRef<HTMLDivElement>(null);
+    const bar = useRef<TabHandle | null>(null);
+    const away = useRef<{ remove: () => void } | null>(null);
+    const [awayOn, setAwayOn] = useState(false);
+    // What the frequency rules said last, and what is kept so far.
+    const [limit, setLimit] = useState("");
     // The cart here is a number; on a site, the cart's own.
     const [total, setTotal] = useState(0);
 
@@ -346,8 +511,31 @@ export default function PromoExample() {
             tab.current?.remove();
             corner.current?.remove();
             goal.current?.remove();
+            clock.current?.remove();
+            bar.current?.remove();
+            away.current?.remove();
         };
     }, []);
+
+    // A setting changed: the top bar again, as set.
+    useEffect(() => {
+        if (bar.current?.element.isConnected) topBar();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [s.rPlace, s.rMessages, s.rClock, s.lang]);
+
+    // A setting changed: the tab's title again, as set.
+    useEffect(() => {
+        if (awayOn) turnAway();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [s.wWords, s.wIcon, s.lang]);
+
+    useEffect(() => paintLimit(), []);
+
+    // A setting changed: the countdown again, as set.
+    useEffect(() => {
+        if (s.dPlace === "inline" || clock.current?.element.isConnected) countdown();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [s.dPlace, s.dEnds, s.dWith, s.lang]);
 
     // A setting changed: the bar again, as set.
     useEffect(() => {
@@ -441,7 +629,8 @@ export default function PromoExample() {
         const [title, text] = scenario.scratch![s.lang === "tr" ? 0 : 1];
         const tiles = scenario.tiles ?? (s.xTiles === "three" ? 3 : 1);
         const label = (p: Prize) => p[s.lang][0].replace("\n", " ");
-        const asks = s.xAsks === "email";
+        // After an order the store knows the visitor: no form.
+        const asks = s.xAsks === "email" && scenario.scratchAsks !== false;
         open.current = openScratch({
             id: "example-scratch-" + scenario.id,
             layout: s.xLayout,
@@ -456,7 +645,7 @@ export default function PromoExample() {
                   ]
                 : [],
             labels: t.labels,
-            // In a store: fetch("/api/scratch", { method: "POST", body: JSON.stringify(values) }).then((r) => r.json())
+            // In a store: fetch("/api/scratch", { method: "POST" }).then((r) => r.json())
             scratch: async () => {
                 await new Promise((r) => setTimeout(r, 400));
                 const p = pick();
@@ -468,7 +657,15 @@ export default function PromoExample() {
                               .slice(0, tiles)
                               .map(label)
                         : label(p);
+                // A win with a form: the code waits for it.
+                if (asks && !p.lose) return { segment: p.id, title: p[s.lang][1], text: t.claimText, win: true, reveal };
                 return { title: p[s.lang][1], text: p[s.lang][2], code: p.lose ? undefined : code(), reveal };
+            },
+            // In a store: fetch("/api/scratch/claim", { method: "POST", body: JSON.stringify(values) }).then((r) => r.json())
+            claim: async (values, prize) => {
+                await new Promise((r) => setTimeout(r, 400));
+                const p = PRIZES.find((x) => x.id === prize.segment) ?? PRIZES[0];
+                return { title: p[s.lang][1], text: p[s.lang][2], code: code() };
             },
             onClose: (r) => {
                 open.current = null;
@@ -481,8 +678,15 @@ export default function PromoExample() {
         wheel: showWheel,
         signup: showSignup,
         scratch: showScratch,
+        gift: showGifts,
+        notice: (sc) => showNotice(sc.notice ?? "summer"),
+        bar: () => topBar(),
+        app: () => showApp(),
         tab: (sc) => leaveTab(sc.signup ? "signup" : "wheel", sc),
         corner: cornerCard,
+        products: (sc) => showPicks(sc.id as Settings["pKind"]),
+        // From the table: across the top — the cart's minutes, or the campaign's night.
+        countdown: (sc) => countdown(sc.id === "cart" ? "minutes" : "date", s.dPlace === "inline" ? "top" : s.dPlace),
         // From the table: something in the cart, the bar across the top.
         shipping: (sc) => {
             const now = total || 750;
@@ -527,8 +731,195 @@ export default function PromoExample() {
         });
     }
 
+    function countdown(kind = s.dEnds, place = s.dPlace) {
+        const c = CLOCK[kind];
+        const [title, text, action, ended] = c[s.lang];
+        const tonight = new Date();
+        tonight.setHours(23, 59, 59, 999);
+        clock.current = showCountdown({
+            id: "example-countdown",
+            until: kind === "date" ? tonight : undefined,
+            minutes: kind === "minutes" ? 15 : undefined,
+            title,
+            text,
+            code: s.dWith === "code" ? c.code : undefined,
+            action: s.dWith === "action" ? { label: action, href: "#sale" } : undefined,
+            target: place === "inline" ? (spot.current ?? undefined) : undefined,
+            place: place === "inline" ? undefined : place,
+            ended,
+            labels: TEXT[s.lang].labels,
+        });
+    }
+
+    function showPicks(kind: Settings["pKind"]) {
+        const t = TEXT[s.lang];
+        const p = PICKS[kind];
+        const [title, text, offer, leave] = p[s.lang];
+        open.current = openPicks({
+            layout: s.pLayout,
+            title,
+            text,
+            coupon: { code: p.code, text: offer },
+            products: p.goods.map((g) => ({
+                name: GOODS[g][s.lang][0],
+                badge: GOODS[g][s.lang][1],
+                price: t.money(GOODS[g].price),
+                was: GOODS[g].was ? t.money(GOODS[g].was!) : undefined,
+                image: "data:image/svg+xml," + encodeURIComponent(PICTURES[g]),
+                href: "#" + g,
+            })),
+            // The site's cart: here, the goal bar's.
+            onAdd:
+                s.pAdd === "add"
+                    ? async (product, i) => {
+                          await new Promise((r) => setTimeout(r, 300));
+                          setTotal((n) => n + GOODS[p.goods[i]].price);
+                      }
+                    : undefined,
+            // On a site: history.back().
+            leave: leave ? { label: leave, onClick: () => {} } : undefined,
+            labels: t.labels,
+            onClose: () => (open.current = null),
+        });
+    }
+
+    // Gift boxes: the chosen one's prize first, then what the others held.
+    function showGifts(scenario: Scenario) {
+        const t = TEXT[s.lang];
+        const [title, text] = (scenario.gift ?? SCENARIOS[0].gift)![s.lang === "tr" ? 0 : 1];
+        const boxes = Number(s.bBoxes);
+        const label = (p: Prize) => p[s.lang][0].replace("\n", " ");
+        const asks = s.bAsks === "email";
+        open.current = openGifts({
+            id: "example-gifts-" + scenario.id,
+            layout: s.bLayout,
+            boxes,
+            title,
+            text,
+            fields: asks ? [{ name: "email", label: t.email, type: "email" }] : [],
+            consents: asks
+                ? [
+                      { name: "kvkk", html: t.kvkk, required: true },
+                      { name: "etk", html: t.etk },
+                  ]
+                : [],
+            labels: t.labels,
+            // In a store: fetch("/api/gifts", { method: "POST" }).then((r) => r.json())
+            open: async () => {
+                await new Promise((r) => setTimeout(r, 400));
+                const p = pick();
+                const others = PRIZES.filter((x) => x !== p && !x.lose)
+                    .sort(() => Math.random() - 0.5)
+                    .slice(0, boxes - 1)
+                    .map(label);
+                const reveal = [label(p), ...others];
+                if (asks && !p.lose) return { segment: p.id, title: p[s.lang][1], text: t.claimText, win: true, reveal };
+                return { title: p[s.lang][1], text: p[s.lang][2], code: p.lose ? undefined : code(), reveal };
+            },
+            claim: async (values, prize) => {
+                await new Promise((r) => setTimeout(r, 400));
+                const p = PRIZES.find((x) => x.id === prize.segment) ?? PRIZES[0];
+                return { title: p[s.lang][1], text: p[s.lang][2], code: code() };
+            },
+            onClose: (r) => {
+                open.current = null;
+                left(r, "gift", scenario);
+            },
+        });
+    }
+
+    function showNotice(kind: Notice, extra: { id?: string; title?: string; text?: string; onClose?: () => void } = {}) {
+        const n = NOTICES[kind];
+        const [offer, title, text, action] = n[s.lang];
+        const withCode = s.nWith === "code" && n.code;
+        open.current = openNotice({
+            layout: s.nLayout,
+            image: s.nImage === "none" ? undefined : BANNER,
+            wipe: s.nImage === "fog" ? WIPE[s.lang === "tr" ? 0 : 1] : undefined,
+            offer: offer ?? undefined,
+            title: title!,
+            text: text!,
+            code: withCode ? n.code : undefined,
+            action: withCode ? undefined : { label: action!, href: "#" + kind },
+            labels: TEXT[s.lang].labels,
+            ...extra,
+            onClose: () => {
+                open.current = null;
+                extra.onClose?.();
+            },
+        });
+    }
+
+    function topBar() {
+        const m = BAR[s.lang];
+        const tonight = new Date();
+        tonight.setHours(23, 59, 59, 999);
+        bar.current = showBar({
+            id: "example-bar",
+            sticky: s.rPlace === "sticky",
+            messages: s.rMessages === "three" ? m : [m[0]],
+            until: s.rClock === "tonight" ? tonight : undefined,
+            labels: TEXT[s.lang].labels,
+        });
+    }
+
+    function showApp() {
+        const [offer, title, text] = APP[s.lang];
+        open.current = openApp({
+            layout: s.aLayout,
+            device: s.aDevice === "auto" ? undefined : s.aDevice,
+            offer,
+            title,
+            text,
+            url: "https://example.com/app",
+            ios: "https://apps.apple.com/",
+            android: "https://play.google.com/store/apps",
+            code: "APP100",
+            labels: TEXT[s.lang].labels,
+            onClose: () => (open.current = null),
+        });
+    }
+
+    function turnAway() {
+        away.current?.remove();
+        const words = AWAY[s.lang];
+        away.current = showAwayTitle({ messages: s.wWords === "two" ? words : words[0], icon: s.wIcon === "gift" ? GIFT_ICON : undefined });
+        setAwayOn(true);
+    }
+
+    // How often: the rules as set, and what is kept so far.
+    function paintLimit(why = "") {
+        const seen = getPromoSeen(LIMIT);
+        setLimit((why ? why + " " : "") + `Shown ${seen.shown}× in this visit · closed: ${seen.closed ? ago(seen.closed) : "never"} · ordered: ${seen.ordered ? "yes" : "no"}.`);
+    }
+    function tryLimit() {
+        const r = { perVisit: Number(s.fVisit), daysAfterClose: Number(s.fClose), afterOrder: s.fOrder === "still" };
+        if (shouldShowPromo(LIMIT, r)) {
+            showNotice("summer", {
+                id: LIMIT,
+                title: s.lang === "tr" ? "Kurallar izin verdi" : "The rules let it show",
+                text: s.lang === "tr" ? "Kapat ve yeniden dene: ayarlara göre açılır ya da açılmaz." : "Close it and try again: it opens, or not, as set.",
+                onClose: () => paintLimit(),
+            });
+            paintLimit();
+            return;
+        }
+        const seen = getPromoSeen(LIMIT);
+        paintLimit(
+            seen.ordered && !r.afterOrder
+                ? "Not shown: the visitor ordered."
+                : r.perVisit && seen.shown >= r.perVisit
+                  ? `Not shown: ${r.perVisit === 1 ? "once" : "twice"} in a visit is the limit.`
+                  : `Not shown: closed, it waits ${r.daysAfterClose === 1 ? "a day" : "a week"}.`,
+        );
+    }
+    function startOver() {
+        forgetPromo();
+        paintLimit();
+    }
+
     // The side tab: the offer, or a word for the window it opens.
-    function leaveTab(kind: "wheel" | "signup" | "scratch", scenario: Scenario) {
+    function leaveTab(kind: "wheel" | "signup" | "scratch" | "gift", scenario: Scenario) {
         const i = s.lang === "tr" ? 0 : 1;
         tab.current = showTab({
             id: "example-tab",
@@ -539,7 +930,7 @@ export default function PromoExample() {
         });
     }
     // Closed without a code: the offer waits on the edge.
-    function left(result: PromoResult | null, kind: "wheel" | "signup" | "scratch", scenario: Scenario) {
+    function left(result: PromoResult | null, kind: "wheel" | "signup" | "scratch" | "gift", scenario: Scenario) {
         if (!result && s.tAfter === "tab") leaveTab(kind, scenario);
     }
 
@@ -554,7 +945,7 @@ export default function PromoExample() {
 
             <section>
                 <h2>Biçimler · Formats</h2>
-                <p>Six are here; the rest come one by one.</p>
+                <p>Twelve, each with its settings — and, after them, two helpers: the tab's title, and how often.</p>
             </section>
 
             <article className="card">
@@ -573,7 +964,7 @@ export default function PromoExample() {
                     <button type="button" className="button" onClick={() => showWheel(SCENARIOS[0])}>
                         Show the wheel
                     </button>
-                    <button type="button" className="button secondary" onClick={() => forgetPromo()}>
+                    <button type="button" className="button secondary" onClick={startOver}>
                         Start over
                     </button>
                 </div>
@@ -598,7 +989,7 @@ export default function PromoExample() {
                     <button type="button" className="button" onClick={() => showSignup(SCENARIOS[0])}>
                         Show the form
                     </button>
-                    <button type="button" className="button secondary" onClick={() => forgetPromo()}>
+                    <button type="button" className="button secondary" onClick={startOver}>
                         Start over
                     </button>
                 </div>
@@ -611,7 +1002,7 @@ export default function PromoExample() {
                 <div>
                     <h3>Kazı kartı · The scratch card</h3>
                     <p>
-                        A card to scratch with a finger or the mouse — one, or three to match. What is under the foil comes from the site before the card shows: <code>scratch</code> asks its server.
+                        A card to scratch with a finger or the mouse — one, or three to match. The card comes first; a win asks for the e-mail, then gives the code. What is under the foil comes from the site: <code>scratch</code> asks its server, <code>claim</code> sends the code.
                     </p>
                 </div>
                 <div className="settings">
@@ -623,12 +1014,12 @@ export default function PromoExample() {
                     <button type="button" className="button" onClick={() => showScratch(SCENARIOS[0])}>
                         Show the scratch card
                     </button>
-                    <button type="button" className="button secondary" onClick={() => forgetPromo()}>
+                    <button type="button" className="button secondary" onClick={startOver}>
                         Start over
                     </button>
                 </div>
                 <p className="note">
-                    Half the foil off, the rest goes by itself; "Reveal it all" opens it with a key or a tap. Three alike win. One card a visitor, kept like the others.
+                    Half the foil off, the rest goes by itself; "Reveal it all" opens it with a key or a tap. Three alike win. A loss asks for nothing. One card a visitor, kept like the others — closed before the form, it opens again scratched, the form waiting. After an order the store knows the visitor: no form there.
                 </p>
             </article>
 
@@ -711,6 +1102,207 @@ export default function PromoExample() {
                     </div>
                 </div>
                 <p className="note">Free shipping at 1,000; with tiers, 5% off at 2,000 and 10% at 3,000. Across the page, the bar has a × to take it away.</p>
+            </article>
+
+            <article className="card">
+                <div>
+                    <h3>Kupon + ürünler · Coupon + products</h3>
+                    <p>A code for everyone and a few products to come back for — what is in the cart, what goes with it, the best sellers. For a cart left behind, and for the back button from an ad.</p>
+                </div>
+                <div className="settings">
+                    <Choice label="Yerleşim · Layout" name="pLayout" s={s} set={set} options={[["modal", "Modal"], ["sheet", "Sheet"], ["page", "Whole page"]]} />
+                    <Choice label="Gösterdiği · Shows" name="pKind" s={s} set={set} options={[["back", "Best sellers"], ["cart", "The cart"], ["added", "Goes with it"]]} />
+                    <Choice label="Ürünlerde · On products" name="pAdd" s={s} set={set} options={[["add", "Add to cart"], ["none", "A link only"]]} />
+                </div>
+                <div className="actions">
+                    <button type="button" className="button" onClick={() => showPicks(s.pKind)}>
+                        Show the coupon
+                    </button>
+                </div>
+                <p className="note">
+                    The products are the site's: a name, a price, a picture, a link. "Add to cart" calls the site — here it fills the cart of the goal bar above. Best sellers leave by "Leave anyway"; on a narrow screen a modal opens as a sheet, the products a row to swipe.
+                </p>
+            </article>
+
+            <article className="card">
+                <div>
+                    <h3>Geri sayım · Countdown</h3>
+                    <p>The time left to an offer: a campaign's end, the same for everyone — or a visitor's own minutes, kept so a reload does not start them again. In the page, or across its top or bottom.</p>
+                </div>
+                <div className="settings">
+                    <Choice label="Yeri · Place" name="dPlace" s={s} set={set} options={[["inline", "In the page"], ["top", "Top of the page"], ["bottom", "Bottom of the page"]]} />
+                    <Choice label="Bitişi · Ends" name="dEnds" s={s} set={set} options={[["date", "Tonight, for everyone"], ["minutes", "15 minutes each"]]} />
+                    <Choice label="Yanında · Beside it" name="dWith" s={s} set={set} options={[["code", "A code"], ["action", "A button"], ["none", "Nothing"]]} />
+                </div>
+                <div ref={spot} />
+                <div className="actions">
+                    <button type="button" className="button" onClick={() => countdown()}>
+                        Show the countdown
+                    </button>
+                    <button type="button" className="button secondary" onClick={() => clock.current?.remove()}>
+                        Take it away
+                    </button>
+                    <button
+                        type="button"
+                        className="button secondary"
+                        onClick={() => {
+                            forgetPromo("example-countdown");
+                            if (s.dPlace === "inline" || clock.current?.element.isConnected) countdown();
+                        }}
+                    >
+                        Start over
+                    </button>
+                </div>
+                <p className="note">A visitor's minutes run from the first time it shows; Start over forgets them. At the end the clock gives way to "The sale is over" — or goes. A timer that starts again on every visit is one customers see through.</p>
+            </article>
+
+            <article className="card">
+                <div>
+                    <h3>Hediye kutusu · Gift boxes</h3>
+                    <p>
+                        A few boxes to pick from; the chosen one opens, then the others show what they held. Like the scratch card, the game comes first and a win asks for the e-mail. <code>open</code> asks the site what is inside.
+                    </p>
+                </div>
+                <div className="settings">
+                    <Choice label="Yerleşim · Layout" name="bLayout" s={s} set={set} options={[["modal", "Modal"], ["sheet", "Sheet"]]} />
+                    <Choice label="Kutular · Boxes" name="bBoxes" s={s} set={set} options={[["3", "Three"], ["4", "Four"]]} />
+                    <Choice label="İstenen bilgi · Asks for" name="bAsks" s={s} set={set} options={[["email", "E-mail"], ["none", "Nothing"]]} />
+                </div>
+                <div className="actions">
+                    <button type="button" className="button" onClick={() => showGifts(SCENARIOS[0])}>
+                        Show the boxes
+                    </button>
+                    <button type="button" className="button secondary" onClick={startOver}>
+                        Start over
+                    </button>
+                </div>
+                <p className="note">One pick a visitor, kept like the others: opened again, the boxes are as they were left. The boxes take the accent colour; a narrow screen gets a sheet.</p>
+            </article>
+
+            <article className="card">
+                <div>
+                    <h3>Duyuru · Announcement</h3>
+                    <p>A picture, a few words, a code or a button — no form, no game. A new collection, a sale, a word of trust. The picture may come fogged: the visitor wipes it clear with a finger.</p>
+                </div>
+                <div className="settings">
+                    <Choice label="Yerleşim · Layout" name="nLayout" s={s} set={set} options={[["modal", "Modal"], ["sheet", "Sheet"]]} />
+                    <Choice label="Görsel · A picture" name="nImage" s={s} set={set} options={[["clear", "Clear"], ["fog", "Fogged, to wipe"], ["none", "None"]]} />
+                    <Choice label="Altında · Below it" name="nWith" s={s} set={set} options={[["code", "A code"], ["action", "A button"]]} />
+                </div>
+                <div className="actions">
+                    <button type="button" className="button" onClick={() => showNotice("summer")}>
+                        Show the announcement
+                    </button>
+                </div>
+                <p className="note">
+                    Half wiped, the fog goes by itself; it only hides the picture, so the words and the code are there for everyone from the start. A link button leaves the window open behind it, for the way back.
+                </p>
+            </article>
+
+            <article className="card">
+                <div>
+                    <h3>Üst şerit · Top bar</h3>
+                    <p>One line above the page: free shipping, a code, a few messages in turn — a clock beside them. In the page's flow, or stuck to the top as the page scrolls.</p>
+                </div>
+                <div className="settings">
+                    <Choice label="Yeri · Place" name="rPlace" s={s} set={set} options={[["flow", "In the flow"], ["sticky", "Stays at the top"]]} />
+                    <Choice label="Mesajlar · Messages" name="rMessages" s={s} set={set} options={[["one", "One"], ["three", "Three in turn"]]} />
+                    <Choice label="Saat · Clock" name="rClock" s={s} set={set} options={[["tonight", "To tonight"], ["none", "None"]]} />
+                </div>
+                <div className="actions">
+                    <button type="button" className="button" onClick={topBar}>
+                        Show the bar
+                    </button>
+                    <button type="button" className="button secondary" onClick={() => bar.current?.remove()}>
+                        Take it away
+                    </button>
+                </div>
+                <p className="note">The messages turn every four seconds and wait while the pointer or the focus is on the bar; the arrows step through them. On a narrow screen the arrows give way to the words.</p>
+            </article>
+
+            <article className="card">
+                <div>
+                    <h3>Uygulama + QR · App + QR</h3>
+                    <p>A code for the first order in the app. On a computer a QR to scan with the phone; on a phone the button of its store. The QR is drawn here, with no library.</p>
+                </div>
+                <div className="settings">
+                    <Choice label="Yerleşim · Layout" name="aLayout" s={s} set={set} options={[["modal", "Modal"], ["sheet", "Sheet"]]} />
+                    <Choice label="Cihaz · Seen on" name="aDevice" s={s} set={set} options={[["auto", "This device"], ["computer", "A computer"], ["ios", "An iPhone"]]} />
+                </div>
+                <div className="actions">
+                    <button type="button" className="button" onClick={showApp}>
+                        Show the app window
+                    </button>
+                </div>
+                <p className="note">
+                    The QR holds one link that sends each phone to its store; the store buttons under it are plain words, no official badges. The QR stays dark on light in a dark page too — phones read it best so.
+                </p>
+            </article>
+
+            <section>
+                <h2>Yardımcılar · Helpers</h2>
+                <p>Not formats of their own: a word in the tab's title, and how often each format may show.</p>
+            </section>
+
+            <article className="card">
+                <div>
+                    <h3>Sekme başlığı · Tab title</h3>
+                    <p>While the visitor is on another tab, this one's title says something — "Your cart is waiting", "10% off inside" — in turn with its own. Back on the page, the title is its own again.</p>
+                </div>
+                <div className="settings">
+                    <Choice label="Mesaj · Message" name="wWords" s={s} set={set} options={[["one", "One"], ["two", "Two in turn"]]} />
+                    <Choice label="Simge · Icon" name="wIcon" s={s} set={set} options={[["own", "Its own"], ["gift", "A gift"]]} />
+                </div>
+                <div className="actions">
+                    <button type="button" className="button" onClick={turnAway}>
+                        Turn it on
+                    </button>
+                    <button
+                        type="button"
+                        className="button secondary"
+                        onClick={() => {
+                            away.current?.remove();
+                            away.current = null;
+                            setAwayOn(false);
+                        }}
+                    >
+                        Turn it off
+                    </button>
+                </div>
+                <p className="note">{awayOn ? "On — go to another tab and look at this one's title." : "Off."}</p>
+            </article>
+
+            <article className="card">
+                <div>
+                    <h3>Sıklık sınırı · Frequency</h3>
+                    <p>
+                        How often a format may show: so many times in a visit, so many days after a close, never again after an order. Each window counts its showings and closes under its <code>id</code>; <code>shouldShowPromo</code> asks the rules before it opens.
+                    </p>
+                </div>
+                <div className="settings">
+                    <Choice label="Ziyarette · Per visit" name="fVisit" s={s} set={set} options={[["1", "Once"], ["2", "Twice"], ["0", "No limit"]]} />
+                    <Choice label="Kapatınca · After a close" name="fClose" s={s} set={set} options={[["1", "Wait a day"], ["7", "Wait a week"], ["0", "Show again"]]} />
+                    <Choice label="Sipariş sonrası · After an order" name="fOrder" s={s} set={set} options={[["never", "Never again"], ["still", "Still shows"]]} />
+                </div>
+                <div className="actions">
+                    <button type="button" className="button" onClick={tryLimit}>
+                        Try to show it
+                    </button>
+                    <button
+                        type="button"
+                        className="button secondary"
+                        onClick={() => {
+                            promoOrdered();
+                            paintLimit("An order is placed.");
+                        }}
+                    >
+                        Place an order
+                    </button>
+                    <button type="button" className="button secondary" onClick={startOver}>
+                        Start over
+                    </button>
+                </div>
+                <p className="note">{limit}</p>
             </article>
 
             <section>

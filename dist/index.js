@@ -1,10 +1,11 @@
 /*
- * promo — campaign formats for a store: a wheel, scratch cards, sign-up
- * codes, exit and back-button offers, corner cards and side tabs — and a
- * table of when to show each.
+ * promo — campaign formats for a store, and a table of when to show each.
  *
- * The formats come one by one. Ready: the wheel, the sign-up code, the
- * scratch card, the side tab, the corner card and the cart goal bar.
+ * Twelve formats: the wheel, the sign-up code, the scratch card, gift
+ * boxes, the side tab, the corner card, the cart goal bar, the coupon with
+ * products, the countdown, the announcement, the top bar and the app + QR.
+ * Two helpers: the tab's title while the visitor is away, and the rules
+ * for how often each may show.
  *
  *   openWheel({
  *       segments: [{ id: "p4", label: "%4" }, { id: "tl350", label: "350 TL" }, …],
@@ -19,7 +20,7 @@
  *       submit: (values) => fetch("/api/signup", …).then((r) => r.json()),
  *   });
  *
- * Prizes and codes are never decided here: `spin` and `submit` ask the
+ * Prizes and codes are never decided here: `spin`, `submit`, `scratch` and `open` ask the
  * site — its server picks the prize, makes the code and keeps one per
  * visitor. A page that made them would hand its codes to anyone who opens
  * the console.
@@ -29,17 +30,28 @@
  * window with an `id` remembers its result in this browser (localStorage,
  * `pg-promo`): opened again, it shows the code it gave, not a second try.
  */
-export const VERSION = "0.6.0";
+export const VERSION = "0.7.0";
 const LABELS = {
     close: "Close",
     spin: "Spin",
     spinning: "Spinning…",
     claim: "Show my code",
     claiming: "One moment…",
-    start: "Get my card",
-    starting: "One moment…",
+    retry: "Try again",
+    pick: "Pick a box",
     scratch: "Scratch here",
     revealAll: "Reveal it all",
+    add: "Add to cart",
+    added: "Added",
+    days: "days",
+    hours: "hrs",
+    minutes: "min",
+    seconds: "sec",
+    announcement: "Announcement",
+    previous: "Previous",
+    next: "Next",
+    scan: "Scan it with your phone's camera",
+    getApp: "Get the app",
     goalLeft: "{amount} more for {goal}",
     goalDone: "{goal} — it's yours!",
     email: "E-mail",
@@ -75,12 +87,94 @@ export function getPromoResult(id) {
 }
 /** Forgets one window's result, or — with no id — every one. */
 export function forgetPromo(id) {
-    if (id)
-        return remember(id, null);
+    if (id) {
+        remember(id, null);
+        clock(id, null);
+        seen((all) => delete all.closed[id]);
+        visit((all) => delete all[id]);
+        return;
+    }
     try {
         localStorage.removeItem(KEY);
+        localStorage.removeItem(CLOCKS);
+        localStorage.removeItem(SEEN);
+        sessionStorage.removeItem(VISIT);
     }
     catch { }
+}
+// A countdown's end for one visitor, kept so a reload does not start it again.
+const CLOCKS = "pg-promo-clocks";
+function clock(id, end) {
+    try {
+        const all = JSON.parse(localStorage.getItem(CLOCKS) || "{}");
+        if (end === undefined)
+            return all[id];
+        if (end === null)
+            delete all[id];
+        else
+            all[id] = end;
+        localStorage.setItem(CLOCKS, JSON.stringify(all));
+    }
+    catch { }
+    return end ?? undefined;
+}
+// --- How often: showings in this visit, closes and an order in this browser. ---
+const SEEN = "pg-promo-seen";
+const VISIT = "pg-promo-visit";
+function seen(change) {
+    let all = { closed: {} };
+    try {
+        all = { closed: {}, ...JSON.parse(localStorage.getItem(SEEN) || "{}") };
+        if (change) {
+            change(all);
+            localStorage.setItem(SEEN, JSON.stringify(all));
+        }
+    }
+    catch { }
+    return all;
+}
+function visit(change) {
+    let all = {};
+    try {
+        all = JSON.parse(sessionStorage.getItem(VISIT) || "{}");
+        if (change) {
+            change(all);
+            sessionStorage.setItem(VISIT, JSON.stringify(all));
+        }
+    }
+    catch { }
+    return all;
+}
+const shown = (id) => id && visit((all) => (all[id] = (all[id] ?? 0) + 1));
+const closed = (id) => id && seen((all) => (all.closed[id] = Date.now()));
+/**
+ * Whether the thing kept under `id` may show now, by the rules. A window
+ * counts its showings and its closes by itself; the bar, the tab, the
+ * corner card and the countdown count their closes.
+ */
+export function shouldShowPromo(id, rules = {}) {
+    const { perVisit = 1, daysAfterClose = 7, afterOrder = false, afterResult = false } = rules;
+    const all = seen();
+    if (all.ordered && !afterOrder)
+        return false;
+    if (perVisit > 0 && (visit()[id] ?? 0) >= perVisit)
+        return false;
+    const at = all.closed[id];
+    if (at && daysAfterClose > 0 && Date.now() - at < daysAfterClose * 86400000)
+        return false;
+    const r = getPromoResult(id);
+    if (r && !(r.win && !r.code) && !afterResult)
+        return false;
+    return true;
+}
+/** What is kept for `id`: its showings in this visit, when it was last closed, when the visitor ordered. */
+export function getPromoSeen(id) {
+    const all = seen();
+    return { shown: visit()[id] ?? 0, closed: all.closed[id], ordered: all.ordered };
+}
+/** Tells the package the visitor ordered — on the thank-you page. */
+export function promoOrdered() {
+    seen((all) => (all.ordered = Date.now()));
 }
 // --- Elements. ---
 const SVG = "http://www.w3.org/2000/svg";
@@ -144,6 +238,24 @@ function copyText(text, from) {
     select();
     return Promise.resolve();
 }
+// A Copy button for a code: "Copied" for a moment once it is.
+function copyButton(code, value, className, L) {
+    const copy = el("button", className, L.copy);
+    copy.type = "button";
+    let timer = 0;
+    copy.addEventListener("click", () => {
+        copyText(code, value).then(() => {
+            copy.textContent = L.copied;
+            copy.setAttribute("data-pg-promo-copied", "");
+            clearTimeout(timer);
+            timer = window.setTimeout(() => {
+                copy.textContent = L.copy;
+                copy.removeAttribute("data-pg-promo-copied");
+            }, 2000);
+        });
+    });
+    return copy;
+}
 function promoWindow(kind, layout, o, L, idle, working) {
     const key = `pg-promo-${++uid}`;
     document.querySelectorAll("dialog.pg-promo[open]").forEach((d) => d.close());
@@ -176,6 +288,9 @@ function promoWindow(kind, layout, o, L, idle, working) {
     panel.append(close);
     dialog.append(panel);
     let result = o.id ? getPromoResult(o.id) : null;
+    // A prize scratched but not claimed yet is no result.
+    if (result?.win && !result.code)
+        result = null;
     let busy = false;
     let above = null;
     let resized = () => { };
@@ -203,20 +318,7 @@ function promoWindow(kind, layout, o, L, idle, working) {
             const ticket = el("div", "pg-promo-code");
             const value = el("span", "pg-promo-code-value", r.code);
             ticket.append(value);
-            const copy = el("button", "pg-promo-button", L.copy);
-            copy.type = "button";
-            let timer = 0;
-            copy.addEventListener("click", () => {
-                copyText(r.code, value).then(() => {
-                    copy.textContent = L.copied;
-                    copy.setAttribute("data-pg-promo-copied", "");
-                    clearTimeout(timer);
-                    timer = window.setTimeout(() => {
-                        copy.textContent = L.copy;
-                        copy.removeAttribute("data-pg-promo-copied");
-                    }, 2000);
-                });
-            });
+            const copy = copyButton(r.code, value, "pg-promo-button", L);
             box.append(ticket, copy);
             first = copy;
         }
@@ -255,12 +357,15 @@ function promoWindow(kind, layout, o, L, idle, working) {
             }
             await land?.(r);
             busy = false;
-            result = r;
-            if (o.id)
-                remember(o.id, r);
-            showResult(r);
-            o.onResult?.(r);
+            finish(r);
         });
+    }
+    function finish(r) {
+        result = r;
+        if (o.id)
+            remember(o.id, r);
+        showResult(r);
+        o.onResult?.(r);
     }
     function open() {
         close.addEventListener("click", () => dialog.close());
@@ -271,19 +376,22 @@ function promoWindow(kind, layout, o, L, idle, working) {
         });
         dialog.addEventListener("close", () => {
             removeEventListener("resize", onResize);
+            if (!result)
+                closed(o.id);
             o.onClose?.(result);
             // Gone once it has faded out.
             setTimeout(() => dialog.remove(), 500);
         }, { once: true });
         document.body.append(dialog);
         dialog.showModal();
+        shown(o.id);
         if (result)
             showResult(result);
         else
             form.querySelector("input")?.focus();
         return { dialog, close: () => dialog.close() };
     }
-    return { dialog, panel, body, form, key, result: () => result, shape, lead: (n) => (above = n), onSubmit, open };
+    return { dialog, panel, body, title, text, form, key, result: () => result, shape, lead: (n) => (above = n), finish, onSubmit, open };
 }
 // --- The wheel. ---
 // Drawn once: slice 0 centred on 0° (three o'clock), the rest clockwise.
@@ -444,54 +552,35 @@ export function openSignup(options) {
     return w.open();
 }
 // --- The scratch card. ---
-// The foil over a tile: a canvas the pointer wipes away. Once `clear` of it
-// is gone, the rest fades.
-function foil(tile, hint, clear, done) {
-    const canvas = el("canvas", "pg-promo-scratch-foil");
+// A layer to wipe off with a finger or the mouse: a canvas over `under`,
+// painted by `paint`. How much is gone is kept on a grid of cells the brush
+// has passed — no reading the canvas back, so a picture from another
+// origin can be painted too. Once `clear` of it is gone, the rest fades.
+function wipe(under, className, paint, clear, done) {
+    const canvas = el("canvas", className);
     canvas.setAttribute("aria-hidden", "true");
-    tile.append(canvas);
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    under.append(canvas);
+    const ctx = canvas.getContext("2d");
     let w = 0;
     let h = 0;
     let gone = false;
-    function paint() {
-        const box = tile.getBoundingClientRect();
+    const cols = 16;
+    let rows = 8;
+    let cells = new Uint8Array(cols * rows);
+    let marked = 0;
+    function size() {
+        const box = under.getBoundingClientRect();
         const dpr = devicePixelRatio || 1;
         w = box.width;
         h = box.height;
         canvas.width = Math.round(w * dpr);
         canvas.height = Math.round(h * dpr);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        const css = getComputedStyle(tile);
-        const prop = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
-        const a = prop("--pg-promo-foil", "#b4b4bd");
-        const b = prop("--pg-promo-foil-shine", "#ececf1");
-        const shine = ctx.createLinearGradient(0, 0, w, h);
-        shine.addColorStop(0, a);
-        shine.addColorStop(0.5, b);
-        shine.addColorStop(1, a);
+        rows = Math.max(4, Math.round((cols * h) / Math.max(1, w)));
+        cells = new Uint8Array(cols * rows);
+        marked = 0;
         ctx.globalCompositeOperation = "source-over";
-        ctx.fillStyle = shine;
-        ctx.fillRect(0, 0, w, h);
-        // A little glitter, so it reads as foil.
-        ctx.fillStyle = "rgb(255 255 255 / 0.35)";
-        for (let i = 0; i < (w * h) / 220; i++)
-            ctx.fillRect(Math.random() * w, Math.random() * h, 1.2, 1.2);
-        ctx.fillStyle = prop("--pg-promo-foil-ink", "#52525b");
-        ctx.font = `700 ${Math.max(11, Math.min(17, w / 11))}px ${css.fontFamily || "sans-serif"}`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        // The hint, broken into lines that fit.
-        const lines = [];
-        for (const word of hint.split(/\s+/)) {
-            const line = lines.length ? `${lines[lines.length - 1]} ${word}` : word;
-            if (lines.length && ctx.measureText(line).width <= w - 16)
-                lines[lines.length - 1] = line;
-            else
-                lines.push(word);
-        }
-        const size = parseFloat(ctx.font.match(/(\d+(?:\.\d+)?)px/)?.[1] ?? "14") * 1.25;
-        lines.forEach((line, i) => ctx.fillText(line, w / 2, h / 2 + (i - (lines.length - 1) / 2) * size, w - 16));
+        paint(ctx, w, h);
         ctx.globalCompositeOperation = "destination-out";
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
@@ -503,38 +592,39 @@ function foil(tile, hint, clear, done) {
         canvas.setAttribute("data-pg-promo-cleared", "");
         done();
     }
-    // How much is gone: every 8th pixel's alpha, read now and then.
-    let checking = 0;
-    function check() {
-        if (gone || checking)
-            return;
-        checking = requestAnimationFrame(() => {
-            checking = 0;
-            const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-            let clearN = 0;
-            let all = 0;
-            for (let i = 3; i < data.length; i += 32) {
-                all++;
-                if (data[i] < 64)
-                    clearN++;
+    const brush = () => Math.max(12, Math.min(w, h) * 0.16);
+    // The cells under the brush, along the stroke.
+    function mark(x, y) {
+        const r = brush();
+        const cw = w / cols;
+        const ch = h / rows;
+        for (let row = Math.max(0, Math.floor((y - r) / ch)); row <= Math.min(rows - 1, Math.floor((y + r) / ch)); row++) {
+            for (let col = Math.max(0, Math.floor((x - r) / cw)); col <= Math.min(cols - 1, Math.floor((x + r) / cw)); col++) {
+                const i = row * cols + col;
+                if (cells[i] || Math.hypot((col + 0.5) * cw - x, (row + 0.5) * ch - y) > r)
+                    continue;
+                cells[i] = 1;
+                marked++;
             }
-            if (all && clearN / all >= clear)
-                off();
-        });
+        }
     }
     let last = null;
     const at = (e) => {
         const box = canvas.getBoundingClientRect();
         return { x: ((e.clientX - box.left) / box.width) * w, y: ((e.clientY - box.top) / box.height) * h };
     };
-    const brush = () => Math.max(12, Math.min(w, h) * 0.16);
     function stroke(from, to) {
-        ctx.lineWidth = brush() * 2;
+        const r = brush();
+        ctx.lineWidth = r * 2;
         ctx.beginPath();
         ctx.moveTo(from.x, from.y);
         ctx.lineTo(to.x + 0.01, to.y);
         ctx.stroke();
-        check();
+        const steps = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / (r / 2)));
+        for (let i = 0; i <= steps; i++)
+            mark(from.x + ((to.x - from.x) * i) / steps, from.y + ((to.y - from.y) * i) / steps);
+        if (!gone && marked / cells.length >= clear)
+            off();
     }
     canvas.addEventListener("pointerdown", (e) => {
         if (gone)
@@ -556,62 +646,576 @@ function foil(tile, hint, clear, done) {
     };
     canvas.addEventListener("pointerup", up);
     canvas.addEventListener("pointercancel", up);
-    paint();
-    return { off };
+    size();
+    return { off, repaint: size };
 }
-function scratchCard(reveal, winning) {
+// Words on a layer, broken into lines that fit.
+function hintText(ctx, hint, w, h, font) {
+    ctx.font = `700 ${Math.max(11, Math.min(17, w / 11))}px ${font}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const lines = [];
+    for (const word of hint.split(/\s+/)) {
+        const line = lines.length ? `${lines[lines.length - 1]} ${word}` : word;
+        if (lines.length && ctx.measureText(line).width <= w - 16)
+            lines[lines.length - 1] = line;
+        else
+            lines.push(word);
+    }
+    const size = parseFloat(ctx.font.match(/(\d+(?:\.\d+)?)px/)?.[1] ?? "14") * 1.25;
+    lines.forEach((line, i) => ctx.fillText(line, w / 2, h / 2 + (i - (lines.length - 1) / 2) * size, w - 16));
+}
+// The scratch card's foil: silver, a little glitter, the hint on it.
+function foil(tile, hint, clear, done) {
+    return wipe(tile, "pg-promo-scratch-foil", (ctx, w, h) => {
+        const css = getComputedStyle(tile);
+        const prop = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
+        const a = prop("--pg-promo-foil", "#b4b4bd");
+        const shine = ctx.createLinearGradient(0, 0, w, h);
+        shine.addColorStop(0, a);
+        shine.addColorStop(0.5, prop("--pg-promo-foil-shine", "#ececf1"));
+        shine.addColorStop(1, a);
+        ctx.fillStyle = shine;
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = "rgb(255 255 255 / 0.35)";
+        for (let i = 0; i < (w * h) / 220; i++)
+            ctx.fillRect(Math.random() * w, Math.random() * h, 1.2, 1.2);
+        ctx.fillStyle = prop("--pg-promo-foil-ink", "#52525b");
+        hintText(ctx, hint, w, h, css.fontFamily || "sans-serif");
+    }, clear, done);
+}
+// Fogged glass over a picture: the picture blurred under a haze, drops on
+// it, the hint in the middle. Wiped, the sharp picture shows through.
+function fog(group, img, hint, done) {
+    const blur = "filter" in CanvasRenderingContext2D.prototype;
+    const layer = wipe(group, "pg-promo-fog", (ctx, w, h) => {
+        const css = getComputedStyle(group);
+        if (img.naturalWidth) {
+            // Cover, as the picture itself does.
+            const k = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+            const iw = img.naturalWidth * k;
+            const ih = img.naturalHeight * k;
+            if (blur)
+                ctx.filter = "blur(14px)";
+            ctx.drawImage(img, (w - iw) / 2, (h - ih) / 2, iw, ih);
+            ctx.filter = "none";
+        }
+        ctx.fillStyle = css.getPropertyValue("--pg-promo-fog").trim() || (blur ? "rgb(255 255 255 / 0.4)" : "rgb(255 255 255 / 0.75)");
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = "rgb(255 255 255 / 0.35)";
+        for (let i = 0; i < (w * h) / 900; i++) {
+            ctx.beginPath();
+            ctx.arc(Math.random() * w, Math.random() * h, 0.6 + Math.random() * 2.2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.fillStyle = css.getPropertyValue("--pg-promo-fog-ink").trim() || "#3f3f46";
+        hintText(ctx, hint, w, h, css.fontFamily || "sans-serif");
+    }, 0.55, done);
+    // The picture may come after the fog: paint it again once it is here.
+    if (!img.complete)
+        img.addEventListener("load", () => layer.repaint(), { once: true });
+    return layer;
+}
+// The card: its tiles empty until the site says what is under the foil.
+function scratchCard(n) {
     const card = el("div", "pg-promo-scratch-card");
-    card.style.setProperty("--pg-promo-scratch-tiles", String(reveal.length));
-    if (reveal.length > 1)
+    card.style.setProperty("--pg-promo-scratch-tiles", String(n));
+    if (n > 1)
         card.setAttribute("data-pg-promo-tiles", "");
-    if (winning)
-        card.setAttribute("data-pg-promo-match", "");
-    const tiles = reveal.map((text) => {
+    const prizes = Array.from({ length: n }, () => {
         const tile = el("div", "pg-promo-scratch-tile");
-        tile.append(el("span", "pg-promo-scratch-prize", text));
+        const prize = el("span", "pg-promo-scratch-prize");
+        tile.append(prize);
         card.append(tile);
-        return tile;
+        return prize;
     });
-    return { card, tiles };
+    function paint(reveal, winning) {
+        prizes.forEach((prize, i) => (prize.textContent = reveal[i] ?? ""));
+        card.toggleAttribute("data-pg-promo-match", winning);
+    }
+    return { card, tiles: prizes.map((p) => p.parentElement), paint };
 }
-/** Opens a scratch card; a window already open closes first. */
+const won = (r) => r.win ?? !!r.code;
+function game(w, o, L) {
+    const asks = !!(o.fields?.length || o.consents?.length);
+    let prize = null;
+    w.onSubmit(async (values) => {
+        const r = o.claim ? await o.claim(values, prize) : prize;
+        // Kept with what the game showed, to show it again.
+        return { reveal: prize.reveal, picked: prize.picked, ...r, win: undefined };
+    });
+    // A win, with a form: the prize's words, the game above, the form under it.
+    function ask(card) {
+        w.title.textContent = prize.title;
+        w.text.textContent = prize.text ?? "";
+        w.text.hidden = !prize.text;
+        w.form.before(card);
+        w.lead(card);
+        w.dialog.removeAttribute("data-pg-promo-state");
+        w.form.querySelector("input")?.focus();
+    }
+    const before = o.id ? getPromoResult(o.id) : null;
+    const pending = !!before?.win && !before.code;
+    return {
+        /** Played before: the result — or a prize waiting for its form. */
+        kept: before && (asks || !pending) ? before : null,
+        /** Shows the game as it was left, the code or the form under it. */
+        resume(card) {
+            w.lead(card);
+            if (pending) {
+                prize = before;
+                ask(card);
+            }
+        },
+        /**
+         * The stage in place of the form. `get` asks the site for the prize,
+         * `got` lays it under the game; once the game says `done`, `shown`
+         * lets it be seen and, a moment later, the form or the result.
+         */
+        play(stage, card, get, got, shown) {
+            const error = el("p", "pg-promo-error", L.error);
+            error.setAttribute("role", "alert");
+            const again = el("button", "pg-promo-button", L.retry);
+            again.type = "button";
+            stage.append(error, again);
+            w.form.replaceWith(stage);
+            let finished = false;
+            let settled = false;
+            function settle() {
+                if (!finished || !prize || settled)
+                    return;
+                settled = true;
+                const r = prize;
+                shown(r);
+                setTimeout(() => {
+                    if (asks && won(r)) {
+                        if (o.id)
+                            remember(o.id, { ...r, win: true });
+                        stage.replaceWith(w.form);
+                        ask(card);
+                    }
+                    else {
+                        w.lead(card);
+                        w.finish(r);
+                    }
+                }, reduced() ? 150 : 700);
+            }
+            function load() {
+                error.hidden = true;
+                again.hidden = true;
+                w.dialog.setAttribute("data-pg-promo-state", "working");
+                Promise.resolve()
+                    .then(get)
+                    .then((r) => {
+                    prize = r;
+                    got(r);
+                    settle();
+                }, (err) => {
+                    console.error(err);
+                    w.dialog.removeAttribute("data-pg-promo-state");
+                    error.hidden = false;
+                    again.hidden = false;
+                });
+            }
+            again.addEventListener("click", load);
+            return {
+                load,
+                done() {
+                    finished = true;
+                    settle();
+                },
+            };
+        },
+    };
+}
+/**
+ * Opens a scratch card; a window already open closes first. The card comes
+ * first: scratched, a win asks for the form's details, then gives the code.
+ */
 export function openScratch(options) {
     const L = { ...LABELS, ...options.labels };
     const layout = options.layout ?? "modal";
     const n = Math.max(1, Math.round(options.tiles ?? 1));
-    const w = promoWindow("scratch", layout, options, L, L.start, L.starting);
+    const w = promoWindow("scratch", layout, options, L, L.claim, L.claiming);
+    w.panel.append(w.body);
+    w.shape();
+    const g = game(w, options, L);
     const under = (r) => {
         const r0 = r.reveal ?? r.title;
         return Array.isArray(r0) ? r0.slice(0, n).concat(Array(Math.max(0, n - r0.length)).fill(r0[0] ?? "")) : Array(n).fill(r0);
     };
+    // Scratched before: the card as it was left.
+    if (g.kept) {
+        const { card, paint } = scratchCard(n);
+        paint(under(g.kept), won(g.kept));
+        g.resume(card);
+        return w.open();
+    }
+    const { card, tiles, paint } = scratchCard(n);
+    const all = el("button", "pg-promo-link", L.revealAll);
+    all.type = "button";
+    const stage = el("div", "pg-promo-scratch-stage");
+    stage.append(card, all);
+    // Under the foil, nothing to read out until it is off.
+    card.setAttribute("aria-hidden", "true");
+    const round = g.play(stage, card, options.scratch, (r) => {
+        paint(under(r), false);
+        w.dialog.setAttribute("data-pg-promo-state", "scratching");
+    }, (r) => {
+        card.removeAttribute("aria-hidden");
+        // Three alike light up only once they can be seen.
+        paint(under(r), won(r));
+        all.remove();
+    });
+    const handle = w.open();
+    let left = tiles.length;
+    const foils = tiles.map((tile) => foil(tile, L.scratch, options.clear ?? 0.5, () => {
+        if (--left)
+            return;
+        round.done();
+    }));
+    all.addEventListener("click", () => foils.forEach((f) => f.off()));
+    round.load();
+    return handle;
+}
+// --- Gift boxes: pick one of three; it opens on the prize, the others on
+// what they held. The site decides what is in them. ---
+// A box drawn as one: the lid a group of its own, to lift.
+const GIFT_BOX = '<svg viewBox="0 0 100 100" aria-hidden="true"><g class="pg-promo-gift-base"><rect x="14" y="42" width="72" height="50" rx="4" class="pg-promo-gift-paper"/><rect x="45" y="42" width="10" height="50" class="pg-promo-gift-ribbon"/></g>' +
+    '<g class="pg-promo-gift-lid"><rect x="8" y="28" width="84" height="16" rx="4" class="pg-promo-gift-paper"/><rect x="45" y="28" width="10" height="16" class="pg-promo-gift-ribbon"/>' +
+    '<path d="M50 28C40 10 22 14 28 24C32 30 44 29 50 28C56 29 68 30 72 24C78 14 60 10 50 28Z" class="pg-promo-gift-ribbon"/></g></svg>';
+function giftRow(n) {
+    const row = el("div", "pg-promo-gifts-row");
+    row.style.setProperty("--pg-promo-gifts", String(n));
+    const boxes = Array.from({ length: n }, () => {
+        const box = el("button", "pg-promo-gift");
+        box.type = "button";
+        box.innerHTML = GIFT_BOX;
+        const prize = el("span", "pg-promo-gift-prize");
+        box.append(prize);
+        row.append(box);
+        return { box, prize };
+    });
+    // The chosen one on its prize, the others on theirs.
+    function open(chosen, reveal) {
+        let k = 1;
+        boxes.forEach(({ box, prize }, i) => {
+            const text = i === chosen ? reveal[0] : reveal[k++];
+            box.disabled = true;
+            if (i === chosen)
+                box.setAttribute("data-pg-promo-chosen", "");
+            if (text == null)
+                return;
+            prize.textContent = text;
+            box.setAttribute("data-pg-promo-opened", "");
+        });
+    }
+    return { row, boxes, open };
+}
+/**
+ * Opens gift boxes; a window already open closes first. A box picked opens
+ * on its prize; a win asks for the form's details, then gives the code.
+ */
+export function openGifts(options) {
+    const L = { ...LABELS, ...options.labels };
+    const layout = options.layout ?? "modal";
+    const n = Math.max(2, Math.round(options.boxes ?? 3));
+    const w = promoWindow("gifts", layout, options, L, L.claim, L.claiming);
     w.panel.append(w.body);
     w.shape();
-    w.onSubmit(options.scratch, (r) => new Promise((done) => {
-        const { card, tiles } = scratchCard(under(r), !!r.code);
-        const all = el("button", "pg-promo-link", L.revealAll);
-        all.type = "button";
-        const stage = el("div", "pg-promo-scratch-stage");
-        stage.append(card, all);
-        w.form.replaceWith(stage);
-        w.dialog.setAttribute("data-pg-promo-state", "scratching");
-        // Under the foil, nothing to read out until it is off.
-        card.setAttribute("aria-hidden", "true");
-        let left = tiles.length;
-        const foils = tiles.map((tile) => foil(tile, L.scratch, options.clear ?? 0.5, () => {
-            if (--left)
-                return;
-            card.removeAttribute("aria-hidden");
-            w.lead(card);
-            // A moment to see it, then the code.
-            setTimeout(done, reduced() ? 150 : 700);
-        }));
-        all.addEventListener("click", () => foils.forEach((f) => f.off()));
+    const g = game(w, options, L);
+    const list = (r) => {
+        const r0 = r.reveal ?? r.title;
+        return Array.isArray(r0) ? r0 : [r0];
+    };
+    // Opened before: the boxes as they were left.
+    if (g.kept) {
+        const { row, open } = giftRow(n);
+        open(Math.min(n - 1, g.kept.picked ?? 0), list(g.kept));
+        g.resume(row);
+        return w.open();
+    }
+    const { row, boxes, open } = giftRow(n);
+    const hint = el("p", "pg-promo-gifts-hint", L.pick);
+    const stage = el("div", "pg-promo-gifts-stage");
+    stage.append(row, hint);
+    let chosen = -1;
+    const round = g.play(stage, row, options.open, () => w.dialog.setAttribute("data-pg-promo-state", "picking"), (r) => {
+        // Which box, kept with the prize to show it again.
+        r.picked = chosen;
+        open(chosen, list(r));
+        hint.remove();
+    });
+    boxes.forEach(({ box }, i) => box.addEventListener("click", () => {
+        if (chosen > -1 || w.dialog.getAttribute("data-pg-promo-state") !== "picking")
+            return;
+        chosen = i;
+        box.setAttribute("data-pg-promo-chosen", "");
+        setTimeout(() => round.done(), reduced() ? 0 : 450);
     }));
-    // Scratched before: the card as it was left, and the code.
-    const before = w.result();
-    if (before)
-        w.lead(scratchCard(under(before), !!before.code).card);
+    const handle = w.open();
+    round.load();
+    return handle;
+}
+// --- The announcement: a picture, a few words, a code or a button — news,
+// a sale, a word of trust. The picture can come fogged, to wipe clear. ---
+/** Opens an announcement; a window already open closes first. */
+export function openNotice(options) {
+    const L = { ...LABELS, ...options.labels };
+    const w = promoWindow("notice", options.layout ?? "modal", { id: options.id, title: options.title, text: options.text, onClose: options.onClose }, L, L.continue, L.continue);
+    if (options.image) {
+        const group = el("div", "pg-imageGroup pg-promo-notice-image");
+        const img = el("img");
+        img.src = options.image;
+        img.alt = options.imageAlt ?? "";
+        group.append(img);
+        w.panel.append(group);
+        w.dialog.setAttribute("data-pg-promo-image", "");
+        if (options.wipe) {
+            // Once the window is open and the picture has its size.
+            const hint = options.wipe;
+            requestAnimationFrame(() => fog(group, img, hint, () => group.setAttribute("data-pg-promo-wiped", "")));
+        }
+    }
+    w.panel.append(w.body);
+    w.shape();
+    if (options.offer)
+        w.body.prepend(el("p", "pg-promo-offer", options.offer));
+    const parts = [];
+    if (options.code) {
+        const ticket = el("div", "pg-promo-code pg-promo-notice-code");
+        const value = el("span", "pg-promo-code-value", options.code);
+        ticket.append(value, copyButton(options.code, value, "pg-promo-picks-copy", L));
+        parts.push(ticket);
+    }
+    const a = options.action;
+    const main = el(a?.href ? "a" : "button", "pg-promo-button", a?.label ?? L.continue);
+    if (a?.href)
+        main.href = a.href;
+    else
+        main.type = "button";
+    main.addEventListener("click", () => {
+        a?.onClick?.();
+        if (!a?.href)
+            w.dialog.close();
+    });
+    parts.push(main);
+    if (a) {
+        const stay = el("button", "pg-promo-link", L.continue);
+        stay.type = "button";
+        stay.addEventListener("click", () => w.dialog.close());
+        parts.push(stay);
+    }
+    const actions = el("div", "pg-promo-notice-actions");
+    actions.append(...parts);
+    w.form.replaceWith(actions);
     return w.open();
+}
+// --- The coupon with products: a code for everyone and a few products to
+// come back for — the cart left, the back button from an ad. ---
+/** Opens a coupon with products; a window already open closes first. */
+export function openPicks(options) {
+    const L = { ...LABELS, ...options.labels };
+    const layout = options.layout ?? "modal";
+    const w = promoWindow("picks", layout, { id: options.id, title: options.title, text: options.text, onClose: options.onClose }, L, L.continue, L.continue);
+    w.panel.append(w.body);
+    // A page stays a page on a narrow screen; the others become a sheet.
+    w.shape(() => {
+        if (layout === "page")
+            w.dialog.setAttribute("data-pg-promo-shape", "page");
+    });
+    const parts = [];
+    if (options.coupon) {
+        const coupon = el("div", "pg-promo-picks-coupon");
+        if (options.coupon.text)
+            coupon.append(el("p", "pg-promo-picks-coupon-text", options.coupon.text));
+        const ticket = el("div", "pg-promo-code");
+        const value = el("span", "pg-promo-code-value", options.coupon.code);
+        ticket.append(value, copyButton(options.coupon.code, value, "pg-promo-picks-copy", L));
+        coupon.append(ticket);
+        parts.push(coupon);
+    }
+    const list = el("ul", "pg-promo-picks-list");
+    list.style.setProperty("--pg-promo-picks-columns", String(Math.min(4, Math.max(1, options.products.length))));
+    options.products.forEach((product, i) => {
+        const item = el("li", "pg-promo-pick");
+        const card = el(product.href ? "a" : "div", "pg-promo-pick-card");
+        if (product.href)
+            card.href = product.href;
+        if (product.image) {
+            const group = el("div", "pg-imageGroup pg-promo-pick-image");
+            const img = el("img");
+            img.src = product.image;
+            img.alt = product.imageAlt ?? "";
+            img.loading = "lazy";
+            group.append(img);
+            if (product.badge)
+                group.append(el("span", "pg-promo-pick-badge", product.badge));
+            card.append(group);
+        }
+        card.append(el("span", "pg-promo-pick-name", product.name));
+        const prices = el("span", "pg-promo-pick-price");
+        if (product.was)
+            prices.append(el("s", "pg-promo-pick-was", product.was), " ");
+        prices.append(el("strong", undefined, product.price));
+        card.append(prices);
+        item.append(card);
+        if (options.onAdd) {
+            const add = el("button", "pg-promo-pick-add", L.add);
+            add.type = "button";
+            add.addEventListener("click", async () => {
+                add.disabled = true;
+                try {
+                    await options.onAdd(product, i);
+                    add.textContent = L.added;
+                    add.setAttribute("data-pg-promo-added", "");
+                }
+                catch (err) {
+                    console.error(err);
+                    add.disabled = false;
+                }
+            });
+            item.append(add);
+        }
+        list.append(item);
+    });
+    parts.push(list);
+    const actions = el("div", "pg-promo-picks-actions");
+    const stay = el("button", "pg-promo-button", options.button ?? L.continue);
+    stay.type = "button";
+    stay.addEventListener("click", () => w.dialog.close());
+    actions.append(stay);
+    if (options.leave) {
+        const leave = el("button", "pg-promo-link", options.leave.label);
+        leave.type = "button";
+        const go = options.leave.onClick;
+        leave.addEventListener("click", () => {
+            w.dialog.close();
+            go();
+        });
+        actions.append(leave);
+    }
+    parts.push(actions);
+    w.form.replaceWith(...parts);
+    return w.open();
+}
+// --- The countdown: the time left to an offer — a campaign's end, the
+// same for everyone, or a visitor's own minutes. ---
+const countdowns = new Map();
+/** Shows a countdown; a second with the same id takes the first one's place. */
+export function showCountdown(options) {
+    const L = { ...LABELS, ...options.labels };
+    const id = options.id ?? `countdown-${++uid}`;
+    const end = options.until != null
+        ? new Date(options.until).getTime()
+        : (clock(id) ?? clock(id, Date.now() + (options.minutes ?? 15) * 60000));
+    countdowns.get(id)?.();
+    const box = el("div", "pg-promo-countdown");
+    box.setAttribute("data-pg-promo-countdown", options.target ? "inline" : options.place ?? "top");
+    const words = el("div", "pg-promo-countdown-words");
+    if (options.title)
+        words.append(el("p", "pg-promo-countdown-title", options.title));
+    if (options.text)
+        words.append(el("p", "pg-promo-countdown-text", options.text));
+    if (words.childNodes.length)
+        box.append(words);
+    const timer = el("div", "pg-promo-countdown-clock");
+    timer.setAttribute("role", "timer");
+    const units = [
+        [86400000, L.days],
+        [3600000, L.hours],
+        [60000, L.minutes],
+        [1000, L.seconds],
+    ];
+    const parts = units.map(([, unit]) => {
+        const part = el("span", "pg-promo-countdown-part");
+        const value = el("strong", "pg-promo-countdown-value");
+        part.append(value, el("small", "pg-promo-countdown-unit", unit));
+        timer.append(part);
+        return { part, value };
+    });
+    box.append(timer);
+    if (options.code || options.action) {
+        const after = el("div", "pg-promo-countdown-after");
+        if (options.code) {
+            const row = el("div", "pg-promo-countdown-code");
+            const value = el("span", "pg-promo-code-value", options.code);
+            row.append(value, copyButton(options.code, value, "pg-promo-countdown-copy", L));
+            after.append(row);
+        }
+        if (options.action) {
+            const a = options.action;
+            const go = el(a.href ? "a" : "button", "pg-promo-countdown-action", a.label);
+            if (a.href)
+                go.href = a.href;
+            else
+                go.type = "button";
+            if (a.onClick)
+                go.addEventListener("click", a.onClick);
+            after.append(go);
+        }
+        box.append(after);
+    }
+    let ticking = 0;
+    let gone = false;
+    function remove() {
+        if (gone)
+            return;
+        gone = true;
+        clearTimeout(ticking);
+        if (countdowns.get(id) === remove)
+            countdowns.delete(id);
+        box.setAttribute("data-pg-promo-leaving", "");
+        setTimeout(() => box.remove(), options.target || reduced() ? 0 : 450);
+    }
+    if (!options.target && options.closable !== false) {
+        const close = el("button", "pg-promo-countdown-close");
+        close.type = "button";
+        close.setAttribute("aria-label", L.close);
+        close.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+        close.addEventListener("click", () => {
+            remove();
+            closed(options.id);
+        });
+        box.append(close);
+    }
+    let said = "";
+    function tick() {
+        if (gone)
+            return;
+        let left = Math.max(0, end - Date.now());
+        if (!left) {
+            options.onEnd?.();
+            if (!options.ended)
+                return remove();
+            timer.replaceChildren(el("span", "pg-promo-countdown-ended", options.ended));
+            box.setAttribute("data-pg-promo-ended", "");
+            box.querySelector(".pg-promo-countdown-after")?.remove();
+            return;
+        }
+        // Days only while there are some.
+        const days = left >= 86400000;
+        const spoken = [];
+        units.forEach(([ms, unit], i) => {
+            const n = Math.floor(left / ms);
+            left -= n * ms;
+            parts[i].value.textContent = String(n).padStart(2, "0");
+            parts[i].part.hidden = i === 0 && !days;
+            if (i < 3 && (n || i > 0))
+                spoken.push(`${n} ${unit}`);
+        });
+        // Read out once a minute, not every second.
+        const words = spoken.join(" ");
+        if (words !== said)
+            timer.setAttribute("aria-label", (said = words));
+        ticking = window.setTimeout(tick, 1000 - (Date.now() % 1000) + 5);
+    }
+    tick();
+    if (!gone) {
+        (options.target ?? document.body).append(box);
+        countdowns.set(id, remove);
+    }
+    return { element: box, remove };
 }
 // --- The side tab. ---
 const tabs = new Map();
@@ -651,6 +1255,7 @@ export function showTab(options) {
         close.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
         close.addEventListener("click", () => {
             remove();
+            closed(options.id);
             options.onDismiss?.();
         });
         tab.append(close);
@@ -702,21 +1307,7 @@ export function showCorner(options) {
     if (options.code) {
         const row = el("div", "pg-promo-corner-code");
         const value = el("span", "pg-promo-code-value", options.code);
-        const copy = el("button", "pg-promo-corner-copy", L.copy);
-        copy.type = "button";
-        let timer = 0;
-        copy.addEventListener("click", () => {
-            copyText(options.code, value).then(() => {
-                copy.textContent = L.copied;
-                copy.setAttribute("data-pg-promo-copied", "");
-                clearTimeout(timer);
-                timer = window.setTimeout(() => {
-                    copy.textContent = L.copy;
-                    copy.removeAttribute("data-pg-promo-copied");
-                }, 2000);
-            });
-        });
-        row.append(value, copy);
+        row.append(value, copyButton(options.code, value, "pg-promo-corner-copy", L));
         body.append(row);
     }
     if (options.action) {
@@ -744,6 +1335,7 @@ export function showCorner(options) {
     // Closed by the visitor: gone, or folded into a tab on its side.
     function dismiss() {
         remove();
+        closed(options.id);
         options.onClose?.();
         if (options.tab) {
             showTab({
@@ -868,4 +1460,529 @@ export function showCartGoal(options) {
     (options.target ?? document.body).append(bar);
     goals.set(id, remove);
     return { element: bar, update, remove };
+}
+// --- The top bar: a line above the page — free shipping, a code, a few
+// messages in turn, a clock. ---
+const bars = new Map();
+const CLOSE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+const ARROW_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
+/** Shows a bar at the top of the page; a second with the same id takes the first one's place. */
+export function showBar(options) {
+    const L = { ...LABELS, ...options.labels };
+    const id = options.id ?? `bar-${++uid}`;
+    bars.get(id)?.();
+    const bar = el("div", "pg-promo-bar");
+    bar.setAttribute("data-pg-promo-bar", options.sticky ? "sticky" : "flow");
+    bar.setAttribute("role", "region");
+    bar.setAttribute("aria-label", L.announcement);
+    const inner = el("div", "pg-promo-bar-inner");
+    const track = el("div", "pg-promo-bar-track");
+    track.setAttribute("aria-live", "polite");
+    const messages = options.messages.map((m) => (typeof m === "string" ? { text: m } : m));
+    const items = messages.map((m) => {
+        const item = el("p", "pg-promo-bar-message");
+        if (m.href) {
+            const a = el("a", "pg-promo-bar-link", m.text);
+            a.href = m.href;
+            item.append(a);
+        }
+        else
+            item.append(m.text);
+        if (m.code) {
+            const value = el("span", "pg-promo-code-value", m.code);
+            const code = el("span", "pg-promo-bar-code");
+            code.append(value, copyButton(m.code, value, "pg-promo-bar-copy", L));
+            item.append(code);
+        }
+        track.append(item);
+        return item;
+    });
+    let gone = false;
+    let at = 0;
+    let turning = 0;
+    let held = false;
+    const many = items.length > 1;
+    function show(i, back = false) {
+        bar.setAttribute("data-pg-promo-from", back ? "start" : "end");
+        at = mod(i, items.length);
+        items.forEach((item, k) => {
+            item.hidden = k !== at;
+            if (k === at)
+                item.removeAttribute("aria-hidden");
+        });
+        turn();
+    }
+    // The next one after a while — not while the visitor reads or uses it.
+    function turn() {
+        clearTimeout(turning);
+        if (many && !held && !gone)
+            turning = window.setTimeout(() => show(at + 1), (options.every ?? 4) * 1000);
+    }
+    const hold = (on) => {
+        held = on;
+        turn();
+    };
+    if (many) {
+        const prev = el("button", "pg-promo-bar-step");
+        prev.type = "button";
+        prev.setAttribute("aria-label", L.previous);
+        prev.innerHTML = ARROW_ICON;
+        prev.addEventListener("click", () => show(at - 1, true));
+        const next = el("button", "pg-promo-bar-step");
+        next.type = "button";
+        next.setAttribute("aria-label", L.next);
+        next.setAttribute("data-pg-promo-next", "");
+        next.innerHTML = ARROW_ICON;
+        next.addEventListener("click", () => show(at + 1));
+        inner.append(prev, track, next);
+        bar.addEventListener("pointerenter", () => hold(true));
+        bar.addEventListener("pointerleave", () => hold(bar.contains(document.activeElement)));
+        bar.addEventListener("focusin", () => hold(true));
+        bar.addEventListener("focusout", (e) => hold(bar.contains(e.relatedTarget)));
+    }
+    else
+        inner.append(track);
+    // The clock: "1 days 02:14:33", or less once under a day.
+    let ticking = 0;
+    const timer = el("span", "pg-promo-bar-clock");
+    const end = options.until != null
+        ? new Date(options.until).getTime()
+        : options.minutes
+            ? (clock(id) ?? clock(id, Date.now() + options.minutes * 60000))
+            : 0;
+    function tick() {
+        let left = Math.max(0, end - Date.now());
+        if (!left || gone) {
+            timer.remove();
+            return;
+        }
+        const d = Math.floor(left / 86400000);
+        left -= d * 86400000;
+        const hms = [3600000, 60000, 1000].map((ms) => {
+            const n = Math.floor(left / ms);
+            left -= n * ms;
+            return String(n).padStart(2, "0");
+        });
+        timer.textContent = (d ? `${d} ${L.days} ` : "") + hms.join(":");
+        ticking = window.setTimeout(tick, 1000 - (Date.now() % 1000) + 5);
+    }
+    if (end > Date.now()) {
+        timer.setAttribute("role", "timer");
+        timer.setAttribute("aria-hidden", "true");
+        inner.append(timer);
+        tick();
+    }
+    bar.append(inner);
+    function remove() {
+        if (gone)
+            return;
+        gone = true;
+        clearTimeout(turning);
+        clearTimeout(ticking);
+        if (bars.get(id) === remove)
+            bars.delete(id);
+        bar.setAttribute("data-pg-promo-leaving", "");
+        setTimeout(() => bar.remove(), reduced() ? 0 : 350);
+    }
+    if (options.closable !== false) {
+        const close = el("button", "pg-promo-bar-close");
+        close.type = "button";
+        close.setAttribute("aria-label", L.close);
+        close.innerHTML = CLOSE_ICON;
+        close.addEventListener("click", () => {
+            remove();
+            closed(options.id);
+        });
+        bar.append(close);
+    }
+    show(0);
+    (options.target ?? document.body).prepend(bar);
+    bars.set(id, remove);
+    return { element: bar, remove };
+}
+// --- A QR code, drawn here: byte mode, error correction level M. ---
+const QR_ECC = [-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28];
+const QR_BLOCKS = [-1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49];
+function qrRawModules(v) {
+    let n = (16 * v + 128) * v + 64;
+    if (v >= 2) {
+        const align = Math.floor(v / 7) + 2;
+        n -= (25 * align - 10) * align - 55;
+        if (v >= 7)
+            n -= 36;
+    }
+    return n;
+}
+function gfMul(x, y) {
+    let z = 0;
+    for (let i = 7; i >= 0; i--) {
+        z = (z << 1) ^ ((z >>> 7) * 0x11d);
+        z ^= ((y >>> i) & 1) * x;
+    }
+    return z;
+}
+function rsRemainder(data, degree) {
+    const divisor = new Array(degree).fill(0);
+    divisor[degree - 1] = 1;
+    let root = 1;
+    for (let i = 0; i < degree; i++) {
+        for (let j = 0; j < degree; j++) {
+            divisor[j] = gfMul(divisor[j], root);
+            if (j + 1 < degree)
+                divisor[j] ^= divisor[j + 1];
+        }
+        root = gfMul(root, 2);
+    }
+    const out = new Array(degree).fill(0);
+    for (const b of data) {
+        const factor = b ^ out.shift();
+        out.push(0);
+        divisor.forEach((c, i) => (out[i] ^= gfMul(c, factor)));
+    }
+    return out;
+}
+/** The modules of a QR code for the text: true is dark. */
+export function qrModules(text) {
+    const bytes = [...new TextEncoder().encode(text)];
+    let v = 1;
+    const dataCodewords = (ver) => Math.floor(qrRawModules(ver) / 8) - QR_ECC[ver] * QR_BLOCKS[ver];
+    while (4 + (v <= 9 ? 8 : 16) + bytes.length * 8 > dataCodewords(v) * 8)
+        if (++v > 40)
+            throw new Error("Too long for a QR code");
+    // The data: mode, length, bytes, an end and padding.
+    const bits = [];
+    const put = (value, n) => {
+        for (let i = n - 1; i >= 0; i--)
+            bits.push((value >>> i) & 1);
+    };
+    put(4, 4);
+    put(bytes.length, v <= 9 ? 8 : 16);
+    bytes.forEach((b) => put(b, 8));
+    const room = dataCodewords(v) * 8;
+    put(0, Math.min(4, room - bits.length));
+    put(0, (8 - (bits.length % 8)) % 8);
+    for (let pad = 0xec; bits.length < room; pad ^= 0xec ^ 0x11)
+        put(pad, 8);
+    const data = [];
+    for (let i = 0; i < bits.length; i += 8)
+        data.push(parseInt(bits.slice(i, i + 8).join(""), 2));
+    // In blocks, each with its error correction, then woven together.
+    const blocks = QR_BLOCKS[v];
+    const ecc = QR_ECC[v];
+    const raw = Math.floor(qrRawModules(v) / 8);
+    const short = blocks - (raw % blocks);
+    const shortLen = Math.floor(raw / blocks);
+    const parts = [];
+    for (let i = 0, k = 0; i < blocks; i++) {
+        const dat = data.slice(k, k + shortLen - ecc + (i < short ? 0 : 1));
+        k += dat.length;
+        const rem = rsRemainder(dat, ecc);
+        if (i < short)
+            dat.push(0);
+        parts.push(dat.concat(rem));
+    }
+    const codewords = [];
+    for (let i = 0; i < parts[0].length; i++)
+        parts.forEach((part, j) => {
+            if (i !== shortLen - ecc || j >= short)
+                codewords.push(part[i]);
+        });
+    // The fixed patterns.
+    const size = v * 4 + 17;
+    const dark = Array.from({ length: size }, () => new Array(size).fill(false));
+    const fixed = Array.from({ length: size }, () => new Array(size).fill(false));
+    const set = (x, y, on) => {
+        dark[y][x] = on;
+        fixed[y][x] = true;
+    };
+    for (let i = 0; i < size; i++) {
+        set(6, i, i % 2 === 0);
+        set(i, 6, i % 2 === 0);
+    }
+    for (const [cx, cy] of [
+        [3, 3],
+        [size - 4, 3],
+        [3, size - 4],
+    ])
+        for (let dy = -4; dy <= 4; dy++)
+            for (let dx = -4; dx <= 4; dx++) {
+                const x = cx + dx;
+                const y = cy + dy;
+                const d = Math.max(Math.abs(dx), Math.abs(dy));
+                if (x >= 0 && x < size && y >= 0 && y < size)
+                    set(x, y, d !== 2 && d !== 4);
+            }
+    const align = [];
+    if (v > 1) {
+        const n = Math.floor(v / 7) + 2;
+        const step = v === 32 ? 26 : Math.ceil((v * 4 + 4) / (n * 2 - 2)) * 2;
+        align.push(6);
+        for (let pos = size - 7; align.length < n; pos -= step)
+            align.splice(1, 0, pos);
+    }
+    align.forEach((ay, i) => align.forEach((ax, j) => {
+        if ((i === 0 && j === 0) || (i === 0 && j === align.length - 1) || (i === align.length - 1 && j === 0))
+            return;
+        for (let dy = -2; dy <= 2; dy++)
+            for (let dx = -2; dx <= 2; dx++)
+                set(ax + dx, ay + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+    }));
+    const format = (mask) => {
+        const value = (0 << 3) | mask;
+        let rem = value;
+        for (let i = 0; i < 10; i++)
+            rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+        const f = ((value << 10) | rem) ^ 0x5412;
+        const bit = (i) => ((f >>> i) & 1) === 1;
+        for (let i = 0; i <= 5; i++)
+            set(8, i, bit(i));
+        set(8, 7, bit(6));
+        set(8, 8, bit(7));
+        set(7, 8, bit(8));
+        for (let i = 9; i < 15; i++)
+            set(14 - i, 8, bit(i));
+        for (let i = 0; i < 8; i++)
+            set(size - 1 - i, 8, bit(i));
+        for (let i = 8; i < 15; i++)
+            set(8, size - 15 + i, bit(i));
+        set(8, size - 8, true);
+    };
+    format(0);
+    if (v >= 7) {
+        let rem = v;
+        for (let i = 0; i < 12; i++)
+            rem = (rem << 1) ^ ((rem >>> 11) * 0x1f25);
+        const f = (v << 12) | rem;
+        for (let i = 0; i < 18; i++) {
+            const on = ((f >>> i) & 1) === 1;
+            const a = size - 11 + (i % 3);
+            const b = Math.floor(i / 3);
+            set(a, b, on);
+            set(b, a, on);
+        }
+    }
+    // The codewords, in pairs of columns, zigzag from the bottom right.
+    let i = 0;
+    for (let right = size - 1; right >= 1; right -= 2) {
+        if (right === 6)
+            right = 5;
+        for (let vert = 0; vert < size; vert++)
+            for (let j = 0; j < 2; j++) {
+                const x = right - j;
+                const y = ((right + 1) & 2) === 0 ? size - 1 - vert : vert;
+                if (!fixed[y][x] && i < codewords.length * 8) {
+                    dark[y][x] = ((codewords[i >>> 3] >>> (7 - (i & 7))) & 1) === 1;
+                    i++;
+                }
+            }
+    }
+    // The mask that leaves the fewest look-alikes and runs.
+    const masks = [
+        (x, y) => (x + y) % 2 === 0,
+        (_, y) => y % 2 === 0,
+        (x) => x % 3 === 0,
+        (x, y) => (x + y) % 3 === 0,
+        (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0,
+        (x, y) => ((x * y) % 2) + ((x * y) % 3) === 0,
+        (x, y) => (((x * y) % 2) + ((x * y) % 3)) % 2 === 0,
+        (x, y) => (((x + y) % 2) + ((x * y) % 3)) % 2 === 0,
+    ];
+    const apply = (m) => {
+        for (let y = 0; y < size; y++)
+            for (let x = 0; x < size; x++)
+                if (!fixed[y][x] && masks[m](x, y))
+                    dark[y][x] = !dark[y][x];
+    };
+    const penalty = () => {
+        let score = 0;
+        let count = 0;
+        const lines = [];
+        for (let a = 0; a < size; a++) {
+            lines.push(dark[a]);
+            lines.push(dark.map((row) => row[a]));
+        }
+        for (const line of lines) {
+            let run = 1;
+            for (let k = 1; k <= size; k++) {
+                if (k < size && line[k] === line[k - 1])
+                    run++;
+                else {
+                    if (run >= 5)
+                        score += run - 2;
+                    run = 1;
+                }
+            }
+            const s = line.map((d) => (d ? 1 : 0)).join("");
+            score += 40 * ((s.match(/(?=10111010000)/g)?.length ?? 0) + (s.match(/(?=00001011101)/g)?.length ?? 0));
+        }
+        for (let y = 0; y < size; y++)
+            for (let x = 0; x < size; x++) {
+                if (dark[y][x])
+                    count++;
+                if (x < size - 1 && y < size - 1) {
+                    const c = dark[y][x];
+                    if (dark[y][x + 1] === c && dark[y + 1][x] === c && dark[y + 1][x + 1] === c)
+                        score += 3;
+                }
+            }
+        const total = size * size;
+        score += 10 * Math.max(0, Math.ceil(Math.abs(count * 20 - total * 10) / total) - 1);
+        return score;
+    };
+    let best = 0;
+    let least = Infinity;
+    for (let m = 0; m < 8; m++) {
+        apply(m);
+        format(m);
+        const p = penalty();
+        if (p < least) {
+            least = p;
+            best = m;
+        }
+        apply(m);
+    }
+    apply(best);
+    format(best);
+    return dark;
+}
+// One path, with the four-module quiet zone round it.
+function qrSvg(text, label) {
+    const modules = qrModules(text);
+    const size = modules.length + 8;
+    let d = "";
+    modules.forEach((row, y) => row.forEach((on, x) => on && (d += `M${x + 4} ${y + 4}h1v1h-1z`)));
+    const svg = svgEl("svg", { viewBox: `0 0 ${size} ${size}`, role: "img", "aria-label": label, "shape-rendering": "crispEdges" });
+    svg.append(svgEl("rect", { width: size, height: size, class: "pg-promo-qr-ground" }), svgEl("path", { d, class: "pg-promo-qr-dots" }));
+    return svg;
+}
+// --- The app: a code for the first order in the app — a QR on a computer,
+// the store's button on a phone. ---
+function phone() {
+    const ua = navigator.userAgent;
+    if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1))
+        return "ios";
+    if (/Android/.test(ua))
+        return "android";
+    return null;
+}
+/** Opens the app window; a window already open closes first. */
+export function openApp(options) {
+    const L = { ...LABELS, ...options.labels };
+    const w = promoWindow("app", options.layout ?? "modal", { id: options.id, title: options.title, text: options.text, onClose: options.onClose }, L, L.continue, L.continue);
+    w.panel.append(w.body);
+    w.shape();
+    if (options.offer)
+        w.body.prepend(el("p", "pg-promo-offer", options.offer));
+    const parts = [];
+    if (options.code) {
+        const ticket = el("div", "pg-promo-code pg-promo-notice-code");
+        const value = el("span", "pg-promo-code-value", options.code);
+        ticket.append(value, copyButton(options.code, value, "pg-promo-picks-copy", L));
+        parts.push(ticket);
+    }
+    const store = (href, name) => {
+        const a = el("a", "pg-promo-app-store", name);
+        a.href = href;
+        a.rel = "noopener";
+        return a;
+    };
+    const os = options.device ? (options.device === "computer" ? null : options.device) : phone();
+    if (os) {
+        w.dialog.setAttribute("data-pg-promo-device", "phone");
+        // The store of this phone, as the main button.
+        const go = el("a", "pg-promo-button", L.getApp);
+        go.href = (os === "ios" ? options.ios : options.android) ?? options.url;
+        go.rel = "noopener";
+        parts.push(go);
+    }
+    else {
+        w.dialog.setAttribute("data-pg-promo-device", "computer");
+        const scan = el("figure", "pg-promo-app-scan");
+        const group = el("div", "pg-imageGroup pg-promo-qr");
+        group.append(qrSvg(options.url, L.scan));
+        scan.append(group, el("figcaption", "pg-promo-app-caption", L.scan));
+        parts.push(scan);
+        if (options.ios || options.android) {
+            const stores = el("div", "pg-promo-app-stores");
+            if (options.ios)
+                stores.append(store(options.ios, "App Store"));
+            if (options.android)
+                stores.append(store(options.android, "Google Play"));
+            parts.push(stores);
+        }
+    }
+    const stay = el("button", "pg-promo-link", L.continue);
+    stay.type = "button";
+    stay.addEventListener("click", () => w.dialog.close());
+    parts.push(stay);
+    const actions = el("div", "pg-promo-notice-actions");
+    actions.append(...parts);
+    w.form.replaceWith(actions);
+    return w.open();
+}
+// --- The tab's title while the visitor is elsewhere: "Come back — 10% off". ---
+let away = null;
+/** Changes the tab's title while the page is hidden; one at a time. */
+export function showAwayTitle(options) {
+    away?.();
+    const words = [].concat(options.messages);
+    // The page's icon — or, with none, one of its own for the while.
+    let link = document.querySelector('link[rel~="icon"]');
+    let added = false;
+    let out = false;
+    let own = "";
+    let ownIcon = "";
+    let timer = 0;
+    let step = 0;
+    function swap() {
+        // Its words, then the page's own title, in turn.
+        const ours = step % 2 === 0;
+        document.title = ours ? words[(step / 2) % words.length] : own;
+        if (options.icon && link)
+            link.href = ours ? options.icon : ownIcon;
+        step++;
+        timer = window.setTimeout(swap, (options.every ?? 2) * 1000);
+    }
+    function back() {
+        clearTimeout(timer);
+        if (!out)
+            return;
+        out = false;
+        document.title = own;
+        if (added) {
+            link?.remove();
+            link = null;
+            added = false;
+        }
+        else if (options.icon && link)
+            link.href = ownIcon;
+    }
+    function onChange() {
+        if (document.hidden) {
+            if (out)
+                return;
+            out = true;
+            own = document.title;
+            if (options.icon && !link) {
+                link = el("link");
+                link.rel = "icon";
+                document.head.append(link);
+                added = true;
+            }
+            ownIcon = link?.href ?? "";
+            step = 0;
+            swap();
+        }
+        else
+            back();
+    }
+    document.addEventListener("visibilitychange", onChange);
+    function remove() {
+        document.removeEventListener("visibilitychange", onChange);
+        back();
+        if (away === remove)
+            away = null;
+    }
+    away = remove;
+    return { remove };
 }

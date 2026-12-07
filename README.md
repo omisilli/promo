@@ -1,12 +1,16 @@
 # promo
 
-Campaign formats for a store — a wheel, scratch cards, sign-up codes, exit
-and back-button offers, corner cards, side tabs and a cart goal bar — with
-a table of when to show each. No dependencies.
+Campaign formats for a store — a wheel, scratch cards, gift boxes,
+sign-up codes, exit and back-button offers, corner cards, side tabs, a cart
+goal bar, a countdown, a top bar, an announcement and an app window with a
+QR — with a table of when to show each, and rules for how often. No
+dependencies.
 
-The formats come one by one. Ready: **the wheel**, **the sign-up code**,
-**the scratch card**, **the side tab**, **the corner card** and **the cart
-goal bar**.
+Twelve formats: **the wheel**, **the sign-up code**, **the scratch card**,
+**gift boxes**, **the side tab**, **the corner card**, **the cart goal
+bar**, **the coupon with products**, **the countdown**, **the
+announcement**, **the top bar** and **the app + QR**. Two helpers: **the
+tab's title** while the visitor is away, and **how often** each may show.
 
 ```sh
 npm install @plusguard/promo
@@ -42,9 +46,9 @@ openWheel({
 ### Without a build step
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/promo@0.6.0/index.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/promo@0.7.0/index.css" />
 <script type="module">
-    import { openWheel, openSignup, openScratch, showTab, showCorner, showCartGoal } from "https://cdn.jsdelivr.net/npm/@plusguard/promo@0.6.0/dist/index.js";
+    import { openWheel, openSignup, openScratch, openPicks, showTab, showCorner, showCartGoal, showCountdown } from "https://cdn.jsdelivr.net/npm/@plusguard/promo@0.7.0/dist/index.js";
     openWheel({ /* … */ });
 </script>
 ```
@@ -178,7 +182,8 @@ openSignup({
 ## The scratch card
 
 A card to scratch with a finger or the mouse: one tile, or three to match.
-Half the foil off, the rest fades by itself.
+Half the foil off, the rest fades by itself. The card comes first — the
+fun part — and only a win asks for the visitor's details.
 
 ```ts
 import { openScratch } from "@plusguard/promo";
@@ -188,30 +193,82 @@ openScratch({
     tiles: 3,
     title: "Three of a kind and the discount is yours",
     fields: [{ name: "email", label: "E-mail", type: "email" }],
-    scratch: (values) =>
-        fetch("/api/scratch", { method: "POST", body: JSON.stringify(values) }).then((r) => r.json()),
+    // As the card opens: what is under the foil — a win without its code.
+    scratch: () => fetch("/api/scratch", { method: "POST" }).then((r) => r.json()),
+    // A win, the form sent: the code.
+    claim: (values) =>
+        fetch("/api/scratch/claim", { method: "POST", body: JSON.stringify(values) }).then((r) => r.json()),
 });
 ```
 
-- **The site decides what is under the foil** — before the card shows.
-  `scratch` gets the form's values (with no `fields` and no `consents`, the
-  form is just the button) and answers `{ title, text?, code?, reveal }`:
-  `reveal` is the text under the foil — one for every tile, or a list, one
-  each. Three alike is a win: the site sends three alike with a code, or
-  three apart without one.
+- **The order:** the card opens and `scratch` asks the site what is under
+  the foil. Scratched, a loss shows its words; a win with `fields` shows
+  the prize's words and the form, and the form goes to `claim` for the
+  code. With no `fields` and no `consents`, the code comes with `scratch`.
+- **The site decides.** `scratch` answers `{ title, text?, reveal, win }`
+  for a win to claim — no code, so none is in the page before the form
+  is sent; the site keeps the prize it chose (a session, or an id in
+  `segment`, which `claim` gets back with the prize). Without a form,
+  `{ title, text?, code?, reveal }`. `reveal` is the text under the foil:
+  one for every tile, or a list, one each. Three alike is a win: the site
+  sends three alike, or three apart for a loss.
 - **A canvas foil.** The pointer wipes it; touch too, the page does not
   scroll under the finger. "Reveal it all" opens it from the keyboard, or
   for anyone who would rather not scratch.
 - **Remembered** like the others: opened again, the card shows scratched,
-  with its code under it.
+  with its code under it — or, closed before the form, with the form
+  still waiting. One card a visitor: no second try for a better prize.
 - **Two layouts:** `"modal"` and `"sheet"`; on a narrow screen, a sheet.
 
 | Option | | Default |
 |---|---|---|
-| `scratch` | `(values) => result`, or a promise of one — the site's answer | — |
+| `scratch` | `() => result`, or a promise of one — what is under the foil | — |
+| `claim` | `(values, prize) => result` — a win's code, once the form is sent | the prize |
 | `layout` | `"modal"` or `"sheet"` | `"modal"` |
 | `tiles` | `1`, or how many to match | `1` |
 | `clear` | how much foil comes off before the rest goes, 0–1 | `0.5` |
+| `id`, `title`, `text`, `fields`, `consents`, `button`, `labels`, `onResult`, `onClose` | as for the wheel; `button` is the form's | |
+
+## Gift boxes
+
+A few boxes to pick from. The chosen one lifts its lid and shows its
+prize; then the others show what they held. Like the scratch card, the
+game comes first and only a win asks for the visitor's details.
+
+```ts
+import { openGifts } from "@plusguard/promo";
+
+openGifts({
+    id: "new-year",
+    boxes: 3,
+    title: "Your New Year gift is here",
+    text: "Pick a box — what is inside is yours.",
+    fields: [{ name: "email", label: "E-mail", type: "email" }],
+    // As the boxes show: the chosen one's prize first, then the others'.
+    open: () => fetch("/api/gifts", { method: "POST" }).then((r) => r.json()),
+    claim: (values) =>
+        fetch("/api/gifts/claim", { method: "POST", body: JSON.stringify(values) }).then((r) => r.json()),
+});
+```
+
+- **The site decides**, before a box is picked: `open` answers as the
+  scratch card's `scratch` does — `{ title, text?, reveal, win }` for a win
+  to claim, `{ title, text?, code?, reveal }` without a form. `reveal` is a
+  list: the chosen box's prize first, then the others', so whichever box
+  the visitor picks holds the site's prize.
+- **The boxes** wobble in turn while they wait; a box is a button, so the
+  keyboard picks too. They take `--pg-promo-gift` and
+  `--pg-promo-gift-ribbon`.
+- **Remembered** like the others: opened again, the boxes are as they were
+  left, the picked one open (`picked` in the result).
+- **Two layouts:** `"modal"` and `"sheet"`; on a narrow screen, a sheet.
+
+| Option | | Default |
+|---|---|---|
+| `open` | `() => result`, or a promise of one — what the boxes hold | — |
+| `claim` | `(values, prize) => result` — a win's code, once the form is sent | the prize |
+| `boxes` | how many | `3` |
+| `layout` | `"modal"` or `"sheet"` | `"modal"` |
 | `id`, `title`, `text`, `fields`, `consents`, `button`, `labels`, `onResult`, `onClose` | as for the wheel | |
 
 ## The side tab
@@ -354,6 +411,283 @@ cart.on("change", () => goal.update(cart.total));
 `showCartGoal` returns `{ element, update, remove }`. The bar is a
 `progressbar`, its words read out as they change.
 
+## The coupon with products
+
+A code for everyone and a few products to come back for — what is in the
+cart, what goes with it, the best sellers. For a cart left behind, and for
+the back button from an ad: "Before you go, take a look".
+
+```ts
+import { openPicks } from "@plusguard/promo";
+
+openPicks({
+    layout: "page",
+    title: "Before you go, take a look",
+    coupon: { code: "STAY10", text: "10% off — today only" },
+    products: bestSellers.map((p) => ({
+        name: p.name,
+        price: p.priceText, // as the store shows it
+        was: p.oldPriceText,
+        image: p.image,
+        href: p.url,
+    })),
+    onAdd: (product, i) => cart.add(bestSellers[i].id),
+    leave: { label: "Leave anyway", onClick: () => history.back() },
+});
+```
+
+- **The products are the site's** — the same ones its pages show, their
+  prices as it writes them. Up to four in a row; in a sheet, a row to
+  swipe; on a phone's whole page, two to a row.
+- **The coupon** is one code for everyone (`STAY10`), with Copy; a code
+  for one visitor comes from the sign-up, the wheel or the scratch card.
+- **Ways out:** "Continue shopping" closes it; `leave` adds a second one
+  under it — "Leave anyway", `history.back()`.
+- **The back button.** Browsers skip a history entry a page added before
+  the visitor touched it, so the trap is set after the first tap: push an
+  entry then, and open this on `popstate`.
+- **Three layouts:** `"modal"`, `"sheet"`, `"page"` (the whole screen).
+  On a narrow screen a modal opens as a sheet; a page stays a page.
+
+| Option | | Default |
+|---|---|---|
+| `title` | | — |
+| `text` | | none |
+| `coupon` | `{ code, text? }` | none |
+| `products` | `{ name, price, was?, image?, imageAlt?, href?, badge? }` | — |
+| `layout` | `"modal"`, `"sheet"`, `"page"` | `"modal"` |
+| `onAdd` | `(product, index)` — an "Add to cart" button on each; a promise keeps it busy | none |
+| `leave` | `{ label, onClick }` — a second way out | none |
+| `button` | the main button's words | `Continue shopping` |
+| `onClose` | after it closed | — |
+| `labels` | `add`, `added`, `copy`, `copied`, `continue`, `close` | English |
+
+## The countdown
+
+The time left to an offer, in boxes that tick: a campaign's end, the same
+for everyone, or a visitor's own minutes. In the page — a product page,
+the cart — or across its top or bottom.
+
+```ts
+import { showCountdown } from "@plusguard/promo";
+
+showCountdown({
+    until: "2026-11-30T23:59:59+03:00",
+    title: "Black Friday ends in",
+    code: "BF20",
+    place: "top",
+    ended: "Black Friday is over",
+});
+
+// Or 15 minutes for each visitor, kept under its id:
+showCountdown({ id: "cart-5", minutes: 15, title: "5% off your cart", code: "CART5", target: drawer });
+```
+
+- **Two kinds of end.** `until` is a moment for everyone — give it with
+  its time zone. `minutes` runs from the first time a visitor sees it,
+  kept in this browser under the `id` (`pg-promo-clocks`): a reload goes on
+  counting. A timer that starts again on every visit is one customers see
+  through — and the site's own code should stop working when it ends.
+- **The clock** shows days only while there are some, its digits steady as
+  they change. It is a `timer`, read out once a minute, not every second.
+- **At the end:** `ended` puts its words in place of the clock and takes
+  the code away; without it, the countdown goes. `onEnd` is called either
+  way.
+- **Beside it:** a `code` with Copy, or an `action` (a link, or a click).
+- **Where:** inside `target`, in the page's flow; without one, fixed
+  across the `top` or the `bottom`, with a ×.
+
+| Option | | Default |
+|---|---|---|
+| `until` | a `Date`, a time string or a number — the same end for everyone | — |
+| `minutes` | or each visitor's own, from the first sight | `15` |
+| `title`, `text` | | none |
+| `code` | a code to copy | none |
+| `action` | `{ label, href }` or `{ label, onClick }` | none |
+| `target` | an element to sit in | none: fixed on the page |
+| `place` | without a target: `"top"`, `"bottom"` | `"top"` |
+| `closable` | without a target, a × | `true` |
+| `id` | one countdown for each; a visitor's minutes kept under it | a new one |
+| `ended`, `onEnd` | the words at the end; called at the end | none: it goes |
+| `labels` | `days`, `hours`, `minutes`, `seconds`, `copy`, `copied`, `close` | English |
+
+`showCountdown` returns `{ element, remove }`. `forgetPromo(id)` forgets
+a visitor's minutes too.
+
+## The announcement
+
+A picture, a few words, a code or a button — no form and no game: a new
+collection, a sale, a word of trust at the checkout. The picture may come
+fogged; the visitor wipes it clear with a finger or the mouse.
+
+```ts
+import { openNotice } from "@plusguard/promo";
+
+openNotice({
+    id: "summer",
+    image: "/promo/summer.jpg",
+    wipe: "Wipe to see", // the picture fogged, these words on it
+    offer: "Up to 40% off",
+    title: "The summer collection is here",
+    code: "SUMMER",
+    action: { label: "Shop the collection", href: "/summer" },
+});
+```
+
+- **The fog** is the picture itself, blurred, with a haze and a few drops.
+  Half wiped, it goes by itself. It only hides the picture: the words and
+  the code are there for everyone from the start, the keyboard too.
+- **Under the words:** a `code` with Copy, an `action` (a link, or a
+  click), or both; "Continue shopping" closes it. A link leaves the window
+  open behind it.
+- **Two layouts:** `"modal"` and `"sheet"`; on a narrow screen, a sheet,
+  the picture a band across its top.
+
+| Option | | Default |
+|---|---|---|
+| `title` | | — |
+| `text`, `offer` | the words; large above the title | none |
+| `image`, `imageAlt` | a picture across the top | none |
+| `wipe` | fogs the picture; the words on the fog | none |
+| `code` | a code to copy | none |
+| `action` | `{ label, href }` or `{ label, onClick }` | none: "Continue shopping" |
+| `layout` | `"modal"` or `"sheet"` | `"modal"` |
+| `id` | its showings and closes kept under it (see how often) | none |
+| `labels`, `onClose` | | |
+
+## The top bar
+
+One line above the page — free shipping, a code, easy returns — a few
+messages in turn, a clock beside them.
+
+```ts
+import { showBar } from "@plusguard/promo";
+
+showBar({
+    id: "top-bar",
+    sticky: true,
+    until: "2026-11-30T23:59:59+03:00",
+    messages: [
+        { text: "Free shipping over ₺1,000", href: "/shipping" },
+        { text: "10% off your first order:", code: "HELLO10" },
+        "Easy returns within 14 days",
+    ],
+});
+```
+
+- **In the page:** at the start of `<body>` (or of `target`), in the flow;
+  `sticky` keeps it at the top as the page scrolls. Closed, it folds up and
+  the page moves up under it.
+- **Messages in turn** every `every` seconds; they wait while the pointer
+  or the focus is on the bar, and the arrows step through them. On a narrow
+  screen the arrows give way to the words.
+- **The clock** — `until` for everyone, or `minutes` for each visitor, as
+  the countdown's — goes when it ends.
+- **The ×** is remembered under the `id`: ask `shouldShowPromo` before you
+  show it again.
+
+| Option | | Default |
+|---|---|---|
+| `messages` | strings, or `{ text, href?, code? }` | — |
+| `every` | seconds each stays | `4` |
+| `until`, `minutes` | a clock beside them | none |
+| `sticky` | stays at the top | `false` |
+| `target` | an element to sit at the start of | `<body>` |
+| `closable` | a × | `true` |
+| `id` | one bar for each; its close kept under it | a new one |
+| `labels` | `previous`, `next`, `announcement`, `days`, `copy`, `copied`, `close` | English |
+
+`showBar` returns `{ element, remove }`.
+
+## The app + QR
+
+A code for the first order in the app. On a computer, a QR to scan with
+the phone; on a phone, the button of its store.
+
+```ts
+import { openApp } from "@plusguard/promo";
+
+openApp({
+    offer: "₺100 off",
+    title: "Your first order in the app",
+    url: "https://example.com/app", // one link that sends each phone to its store
+    ios: "https://apps.apple.com/app/…",
+    android: "https://play.google.com/store/apps/details?id=…",
+    code: "APP100",
+});
+```
+
+- **The QR is drawn here**, with no library: byte mode, error correction
+  level M, the version as small as the link allows. `qrModules(text)`
+  gives its modules, for a QR of your own.
+- **Dark on light** in a dark page too — phones read it best so —
+  `--pg-promo-qr-size` wide.
+- **The device** is read from the browser — an iPhone or iPad, an Android
+  phone, or a computer; `device` says it instead. On a phone the main
+  button opens its store (`ios`, `android`, or `url`); on a computer the
+  stores are plain words under the QR, no official badges.
+
+| Option | | Default |
+|---|---|---|
+| `title`, `text`, `offer` | | — |
+| `url` | in the QR; on a phone without its store's link, the button | — |
+| `ios`, `android` | each store's link | none |
+| `code` | a code to copy | none |
+| `device` | `"ios"`, `"android"` or `"computer"` | read from the browser |
+| `layout` | `"modal"` or `"sheet"` | `"modal"` |
+| `id`, `labels`, `onClose` | | |
+
+## The tab's title
+
+While the visitor is on another tab, this one's title says something —
+"Your cart is waiting" — in turn with its own; back on the page, it is its
+own again. The tab's icon can change with it.
+
+```ts
+import { showAwayTitle } from "@plusguard/promo";
+
+// When the cart has something in it:
+const away = showAwayTitle({ messages: ["🛍️ Your cart is waiting", "10% off inside"], icon: "/gift.png" });
+
+// Emptied:
+away.remove();
+```
+
+- One at a time: a second call takes the first one's place.
+- The words and the page's title change every `every` seconds (default
+  `2`). A browser slows a hidden tab's timers, so a little slower there.
+- Keep it for a reason — a full cart, a code waiting. A title that calls
+  on every page is one visitors learn to ignore.
+
+## How often
+
+Each window with an `id` counts its showings in this visit
+(`sessionStorage`, `pg-promo-visit`) and its closes without a result
+(`localStorage`, `pg-promo-seen`); the bar, the side tab, the corner card
+and the countdown count their closes. Before showing one, ask the rules:
+
+```ts
+import { shouldShowPromo, openSignup, promoOrdered } from "@plusguard/promo";
+
+if (shouldShowPromo("first-order", { perVisit: 1, daysAfterClose: 7 })) {
+    openSignup({ id: "first-order" /* … */ });
+}
+
+// On the thank-you page:
+promoOrdered();
+```
+
+| Rule | | Default |
+|---|---|---|
+| `perVisit` | times in a visit; `0` for no limit | `1` |
+| `daysAfterClose` | days to wait after a close; `0` to show again | `7` |
+| `afterOrder` | shows after an order | `false`: never again |
+| `afterResult` | shows when the visitor already has its result | `false` |
+
+`getPromoSeen(id)` gives what is kept: `{ shown, closed?, ordered? }`.
+`forgetPromo(id)` forgets one; `forgetPromo()` forgets all of it, the
+order too.
+
 ## Labels
 
 The words every window uses, in English unless given:
@@ -362,15 +696,20 @@ The words every window uses, in English unless given:
 |---|---|---|
 | `close` | the close button, read out | `Close` |
 | `spin`, `spinning` | the wheel's button, and while it turns | `Spin`, `Spinning…` |
-| `claim`, `claiming` | the sign-up button, and while it waits | `Show my code`, `One moment…` |
+| `claim`, `claiming` | the sign-up's and the scratch card's form button, and while it waits | `Show my code`, `One moment…` |
 | `email` | the sign-up's e-mail field, when it has no `fields` | `E-mail` |
-| `start`, `starting` | the scratch card's button, and while it waits | `Get my card`, `One moment…` |
+| `retry` | the scratch card's and the gift boxes' "try again" when the site did not answer | `Try again` |
+| `pick` | under the gift boxes | `Pick a box` |
 | `scratch` | on the foil | `Scratch here` |
 | `revealAll` | under the card | `Reveal it all` |
 | `goalLeft`, `goalDone` | the cart goal bar: on the way, and past the last goal | `{amount} more for {goal}`, `{goal} — it's yours!` |
 | `copy`, `copied` | the code's button | `Copy`, `Copied` |
+| `add`, `added` | a product's button in the coupon with products | `Add to cart`, `Added` |
+| `days`, `hours`, `minutes`, `seconds` | under the countdown's numbers | `days`, `hrs`, `min`, `sec` |
 | `continue` | under the result | `Continue shopping` |
-| `error` | when `spin`, `submit` or `scratch` fails | `Something went wrong. Please try again.` |
+| `announcement`, `previous`, `next` | the top bar, read out; its arrows | `Announcement`, `Previous`, `Next` |
+| `scan`, `getApp` | under the QR; a phone's store button | `Scan it with your phone's camera`, `Get the app` |
+| `error` | when `spin`, `submit`, `scratch`, `open` or `claim` fails | `Something went wrong. Please try again.` |
 
 ## CSS
 
@@ -387,36 +726,47 @@ Every window, set on `:root` or `.pg-promo`:
 | `--pg-promo-close-bg`, `--pg-promo-close-ink` | the close button | `#18181b`, `#fff` |
 | `--pg-promo-code-bg`, `--pg-promo-code-line` | the code ticket | `#e4e4e7`, `#71717a` |
 | `--pg-promo-error` | the form's error | `#dc2626` |
-| `--pg-promo-offer` | the sign-up's offer, the scratch card's prize, the corner card's badge | `#d9480f` |
+| `--pg-promo-offer` | the sign-up's offer, the scratch card's prize, the corner card's badge, the coupon's words and a product's badge | `#d9480f` |
 | `--pg-promo-scratch-card`, `--pg-promo-scratch-bg` | the scratch card, under its foil | `#f39c1f`, `#fff` |
 | `--pg-promo-tab-bg`, `--pg-promo-tab-ink`, `--pg-promo-tab-radius` | the side tab | `#18181b`, `#fff`, `0.75rem` |
 | `--pg-promo-tab-top` | where along the edge (set by `top`) | `50%` |
-| `--pg-promo-z` | the side tab, the corner card and the goal bar above the page | `2147482000` |
+| `--pg-promo-z` | the side tab, the corner card, the goal bar, the countdown and the top bar above the page | `2147482000` |
 | `--pg-promo-corner-width`, `--pg-promo-corner-inset`, `--pg-promo-corner-radius` | the corner card | `21rem`, `1rem`, `1rem` |
 | `--pg-promo-goal-bar`, `--pg-promo-goal-track`, `--pg-promo-goal-height` | the goal bar: its fill, its track, how thick | `#16a34a`, `#e4e4e7`, `0.5rem` |
 | `--pg-promo-goal-bg`, `--pg-promo-goal-radius`, `--pg-promo-goal-width` | its box; across the page, how wide its words and bar run | `--pg-promo-bg`, `0.75rem`, `34rem` |
 | `--pg-promo-goal-done`, `--pg-promo-goal-ring` | a goal reached; the ring round each dot | `#15803d`, `#fff` |
+| `--pg-promo-countdown-box`, `--pg-promo-countdown-ink` | the countdown's boxes and their digits | `#18181b`, `#fff` |
+| `--pg-promo-countdown-bg`, `--pg-promo-countdown-radius` | its box | `--pg-promo-bg`, `0.75rem` |
 | `--pg-promo-foil`, `--pg-promo-foil-shine`, `--pg-promo-foil-ink` | the foil and its words | `#b4b4bd`, `#ececf1`, `#52525b` |
+| `--pg-promo-gift`, `--pg-promo-gift-ribbon` | the gift boxes' paper and ribbon | `#d9480f`, `#ffd43b` |
+| `--pg-promo-fog`, `--pg-promo-fog-ink` | the announcement's fog over the picture, and its words | `rgb(255 255 255 / 0.4)`, `#3f3f46` |
+| `--pg-promo-bar-bg`, `--pg-promo-bar-ink`, `--pg-promo-bar-height` | the top bar | `#18181b`, `#fff`, `2.5rem` |
+| `--pg-promo-qr-size`, `--pg-promo-qr-ink` | the QR | `11rem`, `#000` |
+| `--pg-promo-picks-columns` | the products in a row (set from the script) | how many, up to 4 |
 | `--pg-promo-wheel-a`, `-b`, `-c` | the slices in turn (`c`: an odd last one) | `#f39c1f`, `#fff`, `#fbd38d` |
 | `--pg-promo-wheel-a-ink`, `-b-ink`, `-c-ink` | their words | `#18181b` |
 | `--pg-promo-wheel-rim`, `--pg-promo-wheel-peg`, `--pg-promo-wheel-hub` | the edge, the pegs, the middle | `#fff`, `rgb(0 0 0 / 0.18)`, `#fff` |
 | `--pg-promo-wheel-pointer-color`, `--pg-promo-wheel-won` | the pointer, the prize's outline | `#fff` |
 
 The window carries `data-pg-promo-layout`, `data-pg-promo-shape` (the
-layout it has now) and `data-pg-promo-state` (`working`, `scratching`, `result`) for
+layout it has now) and `data-pg-promo-state` (`working`, `scratching`, `picking`, `result`) for
 your own styles; a sign-up with a picture, `data-pg-promo-image`. The goal
 bar carries `data-pg-promo-goal` (`inline`, `top`, `bottom`),
 `data-pg-promo-done` past the last goal, and its dots
 `data-pg-promo-reached`. The
-wheel's logo and the sign-up's picture sit in a `pg-imageGroup` box.
+wheel's logo, the sign-up's and the announcement's pictures, the
+products' pictures and the QR sit in a `pg-imageGroup` box. The top bar
+carries `data-pg-promo-bar` (`flow`, `sticky`); the app window
+`data-pg-promo-device` (`phone`, `computer`).
 
 ## Examples
 
 [`examples/static`](examples/static) — open `index.html` by
-double-clicking; the package comes from jsDelivr. The wheel, the
-sign-up code, the scratch card, the side tab, the corner card and the
-cart goal bar (with a small cart to fill) with every setting, and the table of scenarios — Turkish and English — with a button
-for each format that is ready. The windows speak Turkish or English.
+double-clicking; the package comes from jsDelivr. All twelve formats with
+every setting — the cart goal bar with a small cart to fill — the tab's
+title and the frequency rules to try, and the table of scenarios, Turkish
+and English, with a button for each format. The windows speak Turkish or
+English.
 
 [`examples/react/Example.tsx`](examples/react/Example.tsx) — the same
 page in React.

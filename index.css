@@ -64,7 +64,8 @@ dialog.pg-promo[data-pg-promo-shape="side"]:not([open]) {
 dialog.pg-promo[data-pg-promo-shape="sheet"]:not([open]) {
     translate: 0 100%;
 }
-dialog.pg-promo[data-pg-promo-shape="modal"]:not([open]) {
+dialog.pg-promo[data-pg-promo-shape="modal"]:not([open]),
+dialog.pg-promo[data-pg-promo-shape="page"]:not([open]) {
     translate: 0 1.5rem;
 }
 @starting-style {
@@ -74,7 +75,8 @@ dialog.pg-promo[data-pg-promo-shape="modal"]:not([open]) {
     dialog.pg-promo[data-pg-promo-shape="sheet"][open] {
         translate: 0 100%;
     }
-    dialog.pg-promo[data-pg-promo-shape="modal"][open] {
+    dialog.pg-promo[data-pg-promo-shape="modal"][open],
+    dialog.pg-promo[data-pg-promo-shape="page"][open] {
         translate: 0 1.5rem;
     }
 }
@@ -176,6 +178,16 @@ dialog.pg-promo[data-pg-promo-shape="sheet"] .pg-promo-panel {
     justify-items: center;
     gap: 1.25rem;
     padding: 2.5rem 1.5rem calc(1.5rem + env(safe-area-inset-bottom));
+}
+
+/* Page: the whole screen. */
+dialog.pg-promo[data-pg-promo-shape="page"] {
+    inset: 0;
+    width: 100%;
+    height: 100dvh;
+}
+dialog.pg-promo[data-pg-promo-shape="page"] .pg-promo-panel {
+    padding: 4rem 1.5rem calc(2.5rem + env(safe-area-inset-bottom));
 }
 
 /* --- The wheel. --- */
@@ -308,6 +320,8 @@ dialog.pg-promo[data-pg-promo-shape="sheet"] .pg-promo-body {
     text-wrap: balance;
 }
 .pg-promo-text {
+    justify-self: center;
+    max-width: 40rem;
     margin: 0;
     color: var(--pg-promo-muted, #52525b);
     font-weight: 600;
@@ -380,6 +394,12 @@ dialog.pg-promo[data-pg-promo-shape="sheet"] .pg-promo-body {
     font: inherit;
     font-weight: 700;
     cursor: pointer;
+}
+a.pg-promo-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
 }
 .pg-promo-button:disabled {
     opacity: 0.6;
@@ -463,11 +483,13 @@ dialog.pg-promo[data-pg-promo-shape="sheet"] .pg-promo-body {
 }
 
 dialog.pg-promo-signup[data-pg-promo-shape="modal"],
-dialog.pg-promo-scratch[data-pg-promo-shape="modal"] {
+dialog.pg-promo-scratch[data-pg-promo-shape="modal"],
+dialog.pg-promo-gifts[data-pg-promo-shape="modal"] {
     width: min(30rem, calc(100% - 2rem));
 }
 dialog.pg-promo-signup[data-pg-promo-shape="modal"] .pg-promo-panel,
-dialog.pg-promo-scratch[data-pg-promo-shape="modal"] .pg-promo-panel {
+dialog.pg-promo-scratch[data-pg-promo-shape="modal"] .pg-promo-panel,
+dialog.pg-promo-gifts[data-pg-promo-shape="modal"] .pg-promo-panel {
     grid-template-columns: minmax(0, 1fr);
     padding: 3rem 2.5rem 2.5rem;
 }
@@ -568,6 +590,12 @@ dialog.pg-promo-signup[data-pg-promo-shape="sheet"] .pg-promo-signup-image {
 }
 .pg-promo-scratch-foil:active {
     cursor: grabbing;
+}
+/* Still asking the site what is under it: the foil and the boxes wait. */
+dialog.pg-promo[data-pg-promo-state="working"] .pg-promo-gift,
+dialog.pg-promo[data-pg-promo-state="working"] .pg-promo-scratch-foil {
+    pointer-events: none;
+    cursor: progress;
 }
 .pg-promo-scratch-foil[data-pg-promo-cleared] {
     opacity: 0;
@@ -1097,5 +1125,937 @@ dialog.pg-promo-signup[data-pg-promo-shape="sheet"] .pg-promo-signup-image {
     }
     .pg-promo-goal-step {
         font-size: 0.6875rem;
+    }
+}
+
+/* --- The coupon with products: the code on its ticket, the products in a
+   row, the ways out under them. --- */
+
+dialog.pg-promo-picks[data-pg-promo-shape="modal"] {
+    width: min(58rem, calc(100% - 2rem));
+}
+dialog.pg-promo-picks[data-pg-promo-shape="modal"] .pg-promo-panel {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 3rem 2.5rem 2.5rem;
+}
+dialog.pg-promo-picks[data-pg-promo-shape="sheet"] {
+    width: min(40rem, 100%);
+}
+dialog.pg-promo-picks .pg-promo-body {
+    max-width: 60rem;
+    gap: 1.25rem;
+}
+dialog.pg-promo-picks[data-pg-promo-shape="page"] .pg-promo-body {
+    align-self: start;
+    padding: 0;
+}
+
+.pg-promo-picks-coupon {
+    display: grid;
+    gap: 0.5rem;
+    justify-self: center;
+    width: min(100%, 24rem);
+}
+.pg-promo-picks-coupon-text {
+    margin: 0;
+    color: var(--pg-promo-offer, #d9480f);
+    font-weight: 800;
+}
+.pg-promo-picks-coupon .pg-promo-code,
+.pg-promo-notice-code {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-height: 3.25rem;
+    margin: 0;
+    padding: 0.4rem 0.4rem 0.4rem 1.5rem;
+}
+.pg-promo-picks-copy {
+    height: 2.375rem;
+    padding: 0 1rem;
+    border: 0;
+    border-radius: var(--pg-promo-field-radius, 999px);
+    color: var(--pg-promo-accent-ink, #fff);
+    background: var(--pg-promo-accent, #3f3f46);
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+/* The products: up to four in a row; on a phone, a row to swipe. */
+.pg-promo-picks-list {
+    display: grid;
+    grid-template-columns: repeat(var(--pg-promo-picks-columns, 4), minmax(0, 1fr));
+    gap: 1rem;
+    margin: 0.5rem 0 0;
+    padding: 0;
+    list-style: none;
+    text-align: left;
+}
+dialog.pg-promo[data-pg-promo-shape="sheet"] .pg-promo-picks-list {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(9.5rem, 42%);
+    margin-inline: -1.5rem;
+    padding: 0 1.5rem 0.25rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 1.5rem;
+    scrollbar-width: none;
+}
+dialog.pg-promo[data-pg-promo-shape="sheet"] .pg-promo-pick {
+    scroll-snap-align: start;
+}
+@media (max-width: 40rem) {
+    dialog.pg-promo[data-pg-promo-shape="page"] .pg-promo-picks-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.pg-promo-pick {
+    display: grid;
+    grid-template-rows: 1fr auto;
+    gap: 0.5rem;
+    min-width: 0;
+}
+.pg-promo-pick-card {
+    display: grid;
+    align-content: start;
+    gap: 0.3rem;
+    color: inherit;
+    text-decoration: none;
+}
+/* The picture: its box sized, the image filling it. */
+.pg-promo-pick-image {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    aspect-ratio: 4 / 5;
+    margin-bottom: 0.25rem;
+    border-radius: 0.75rem;
+    overflow: hidden;
+    background: var(--pg-promo-code-bg, #e4e4e7);
+}
+.pg-promo-pick-image img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: scale 0.4s;
+}
+.pg-promo-pick-badge {
+    position: absolute;
+    top: 0.5rem;
+    left: 0.5rem;
+    padding: 0.15rem 0.5rem;
+    border-radius: 999px;
+    color: var(--pg-promo-accent-ink, #fff);
+    background: var(--pg-promo-offer, #d9480f);
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+.pg-promo-pick-name {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.35;
+}
+.pg-promo-pick-price {
+    font-size: 0.9375rem;
+}
+.pg-promo-pick-was {
+    color: var(--pg-promo-muted, #52525b);
+    font-size: 0.8125rem;
+}
+.pg-promo-pick-add {
+    height: 2.25rem;
+    padding: 0 0.75rem;
+    border: 1px solid var(--pg-promo-accent, #3f3f46);
+    border-radius: var(--pg-promo-field-radius, 999px);
+    color: var(--pg-promo-accent, #3f3f46);
+    background: none;
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+.pg-promo-pick-add[data-pg-promo-added] {
+    color: var(--pg-promo-accent-ink, #fff);
+    background: var(--pg-promo-accent, #3f3f46);
+    cursor: default;
+}
+.pg-promo-pick-add:disabled:not([data-pg-promo-added]) {
+    opacity: 0.6;
+    cursor: progress;
+}
+
+.pg-promo-picks-actions {
+    display: grid;
+    gap: 0.5rem;
+    justify-self: center;
+    width: min(100%, 22rem);
+}
+.pg-promo-picks-actions .pg-promo-button {
+    margin-top: 0.25rem;
+}
+
+@media (hover: hover) {
+    a.pg-promo-pick-card:hover .pg-promo-pick-image img {
+        scale: 1.04;
+    }
+    a.pg-promo-pick-card:hover .pg-promo-pick-name {
+        text-decoration: underline;
+        text-underline-offset: 0.2em;
+    }
+    .pg-promo-picks-copy:hover,
+    .pg-promo-pick-add:not(:disabled):hover {
+        filter: brightness(1.15);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .pg-promo-pick-image img {
+        transition: none;
+    }
+}
+
+/* --- The countdown: its words, the clock in boxes, a code or a button
+   beside them. In the page, or across its top or bottom. --- */
+
+.pg-promo-countdown {
+    position: relative;
+    box-sizing: border-box;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem 1.25rem;
+    padding: 1rem 1.25rem;
+    border-radius: var(--pg-promo-countdown-radius, 0.75rem);
+    color: var(--pg-promo-fg, #18181b);
+    background: var(--pg-promo-countdown-bg, var(--pg-promo-bg, #f4f4f5));
+    font: inherit;
+    text-align: center;
+}
+.pg-promo-countdown *,
+.pg-promo-countdown *::before,
+.pg-promo-countdown *::after {
+    box-sizing: border-box;
+}
+
+/* On the page: fixed across the top or the bottom. */
+.pg-promo-countdown:not([data-pg-promo-countdown="inline"]) {
+    position: fixed;
+    z-index: var(--pg-promo-z, 2147482000);
+    left: 0;
+    right: 0;
+    top: 0;
+    padding: 0.625rem 3rem;
+    border-radius: 0;
+    box-shadow: 0 0.25rem 1rem rgb(0 0 0 / 0.12);
+    transition:
+        translate 0.45s cubic-bezier(0.2, 0.8, 0.2, 1),
+        opacity 0.3s;
+}
+.pg-promo-countdown[data-pg-promo-countdown="bottom"] {
+    top: auto;
+    bottom: 0;
+    padding-bottom: calc(0.625rem + env(safe-area-inset-bottom));
+    box-shadow: 0 -0.25rem 1rem rgb(0 0 0 / 0.12);
+}
+@starting-style {
+    .pg-promo-countdown[data-pg-promo-countdown="top"] {
+        translate: 0 -100%;
+    }
+    .pg-promo-countdown[data-pg-promo-countdown="bottom"] {
+        translate: 0 100%;
+    }
+}
+.pg-promo-countdown[data-pg-promo-countdown="top"][data-pg-promo-leaving] {
+    translate: 0 -100%;
+}
+.pg-promo-countdown[data-pg-promo-countdown="bottom"][data-pg-promo-leaving] {
+    translate: 0 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+    .pg-promo-countdown,
+    .pg-promo-countdown[data-pg-promo-leaving] {
+        translate: none;
+        transition-property: opacity;
+    }
+    .pg-promo-countdown[data-pg-promo-leaving] {
+        opacity: 0;
+    }
+}
+
+.pg-promo-countdown-words {
+    display: grid;
+    gap: 0.125rem;
+}
+.pg-promo-countdown-title {
+    margin: 0;
+    color: inherit;
+    font-size: 1rem;
+    font-weight: 800;
+    line-height: 1.3;
+}
+.pg-promo-countdown-text {
+    margin: 0;
+    color: var(--pg-promo-muted, #52525b);
+    font-size: 0.875rem;
+    line-height: 1.4;
+}
+
+/* The clock: a box for each unit, its digits not jumping as they change. */
+.pg-promo-countdown-clock {
+    display: flex;
+    gap: 0.375rem;
+}
+.pg-promo-countdown-part {
+    display: grid;
+    justify-items: center;
+    min-width: 3.25rem;
+    padding: 0.4rem 0.5rem 0.35rem;
+    border-radius: 0.5rem;
+    color: var(--pg-promo-countdown-ink, #fff);
+    background: var(--pg-promo-countdown-box, #18181b);
+}
+.pg-promo-countdown-part[hidden] {
+    display: none;
+}
+.pg-promo-countdown-value {
+    font-size: 1.375rem;
+    font-weight: 800;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+.pg-promo-countdown-unit {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    opacity: 0.75;
+}
+.pg-promo-countdown-ended {
+    font-weight: 800;
+}
+
+.pg-promo-countdown-after {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+}
+.pg-promo-countdown-code {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.3rem 0.3rem 0.3rem 0.75rem;
+    border: 1.5px dashed var(--pg-promo-code-line, #71717a);
+    border-radius: 0.625rem;
+    background: var(--pg-promo-code-bg, #e4e4e7);
+}
+.pg-promo-countdown-code .pg-promo-code-value {
+    font-size: 0.9375rem;
+    letter-spacing: 0.08em;
+}
+.pg-promo-countdown-copy,
+.pg-promo-countdown-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    border-radius: var(--pg-promo-field-radius, 999px);
+    color: var(--pg-promo-accent-ink, #fff);
+    background: var(--pg-promo-accent, #3f3f46);
+    font: inherit;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+}
+.pg-promo-countdown-copy {
+    height: 1.875rem;
+    padding: 0 0.75rem;
+    font-size: 0.8125rem;
+}
+.pg-promo-countdown-action {
+    height: 2.375rem;
+    padding: 0 1.1rem;
+    font-size: 0.875rem;
+}
+
+.pg-promo-countdown-close {
+    position: absolute;
+    top: 50%;
+    right: 0.75rem;
+    display: grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    translate: 0 -50%;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    color: var(--pg-promo-muted, #52525b);
+    background: none;
+    cursor: pointer;
+}
+.pg-promo-countdown-close svg {
+    width: 0.95rem;
+    height: 0.95rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+}
+@media (hover: hover) {
+    .pg-promo-countdown-close:hover {
+        color: var(--pg-promo-fg, #18181b);
+        background: var(--pg-promo-code-bg, #e4e4e7);
+    }
+    .pg-promo-countdown-copy:hover,
+    .pg-promo-countdown-action:hover {
+        filter: brightness(1.15);
+    }
+}
+
+/* On a narrow screen: smaller boxes, the × at the top corner. */
+@media (max-width: 40rem) {
+    .pg-promo-countdown {
+        gap: 0.5rem 0.75rem;
+    }
+    .pg-promo-countdown:not([data-pg-promo-countdown="inline"]) {
+        padding-inline: 1rem 2.75rem;
+    }
+    .pg-promo-countdown-part {
+        min-width: 2.75rem;
+    }
+    .pg-promo-countdown-value {
+        font-size: 1.125rem;
+    }
+    .pg-promo-countdown-close {
+        top: 0.5rem;
+        right: 0.5rem;
+        translate: none;
+    }
+}
+
+/* --- Gift boxes: a row to pick from; the chosen one lifts its lid on the
+   prize, the others on theirs, dimmed. --- */
+
+/* A sheet: the full width, the boxes no wider than in the middle. */
+dialog.pg-promo-gifts[data-pg-promo-shape="sheet"] .pg-promo-panel,
+dialog.pg-promo-notice[data-pg-promo-shape="sheet"] .pg-promo-panel,
+dialog.pg-promo-app[data-pg-promo-shape="sheet"] .pg-promo-panel {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
+}
+/* Room for the × above the words, with no picture there. */
+dialog.pg-promo-app[data-pg-promo-shape="sheet"] .pg-promo-panel,
+dialog.pg-promo-notice[data-pg-promo-shape="sheet"]:not([data-pg-promo-image]) .pg-promo-panel {
+    padding-top: 3.5rem;
+}
+dialog.pg-promo-gifts[data-pg-promo-shape="sheet"] .pg-promo-gifts-row {
+    justify-self: center;
+    width: min(100%, 24rem);
+}
+
+.pg-promo-gifts-stage {
+    display: grid;
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+}
+.pg-promo-gifts-row {
+    display: grid;
+    grid-template-columns: repeat(var(--pg-promo-gifts, 3), minmax(0, 1fr));
+    gap: 1rem;
+}
+.pg-promo-gift {
+    position: relative;
+    display: block;
+    width: 100%;
+    aspect-ratio: 1;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    transition:
+        scale 0.3s,
+        opacity 0.4s;
+}
+.pg-promo-gift:disabled {
+    cursor: default;
+}
+.pg-promo-gift:focus-visible {
+    outline: 2px solid var(--pg-promo-accent, #3f3f46);
+    outline-offset: 4px;
+    border-radius: 0.75rem;
+}
+.pg-promo-gift svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    filter: drop-shadow(0 0.5rem 0.875rem rgb(0 0 0 / 0.16));
+}
+.pg-promo-gift-paper {
+    fill: var(--pg-promo-gift, #d9480f);
+}
+.pg-promo-gift-ribbon {
+    fill: var(--pg-promo-gift-ribbon, #ffd43b);
+}
+.pg-promo-gift-lid {
+    transform-box: fill-box;
+    transform-origin: 0% 100%;
+    transition:
+        translate 0.6s cubic-bezier(0.2, 0.8, 0.2, 1),
+        rotate 0.6s cubic-bezier(0.2, 0.8, 0.2, 1),
+        opacity 0.6s;
+}
+
+/* Waiting to be picked: a little wobble each, in turn. */
+dialog.pg-promo[data-pg-promo-state="picking"] .pg-promo-gift:not([data-pg-promo-chosen]) svg {
+    animation: pg-promo-wobble 2.4s ease-in-out infinite;
+}
+.pg-promo-gift:nth-child(2) svg {
+    animation-delay: 0.3s !important;
+}
+.pg-promo-gift:nth-child(3) svg {
+    animation-delay: 0.6s !important;
+}
+@keyframes pg-promo-wobble {
+    0%,
+    70%,
+    100% {
+        rotate: 0deg;
+    }
+    78% {
+        rotate: -4deg;
+    }
+    86% {
+        rotate: 4deg;
+    }
+    94% {
+        rotate: -2deg;
+    }
+}
+
+.pg-promo-gift[data-pg-promo-chosen] {
+    scale: 1.08;
+}
+.pg-promo-gift[data-pg-promo-opened] .pg-promo-gift-lid {
+    translate: 0 -30%;
+    rotate: -16deg;
+    opacity: 0;
+}
+.pg-promo-gift[data-pg-promo-opened]:not([data-pg-promo-chosen]) {
+    opacity: 0.55;
+}
+
+/* The prize: up out of the box. */
+.pg-promo-gift-prize {
+    position: absolute;
+    left: 50%;
+    top: 38%;
+    width: max-content;
+    max-width: 100%;
+    padding: 0.3rem 0.5rem;
+    border-radius: 0.5rem;
+    color: var(--pg-promo-offer, #d9480f);
+    background: var(--pg-promo-scratch-bg, #fff);
+    box-shadow: 0 0.25rem 0.75rem rgb(0 0 0 / 0.14);
+    font-size: clamp(0.8125rem, 3.6vw, 1.125rem);
+    font-weight: 900;
+    line-height: 1.1;
+    text-align: center;
+    text-wrap: balance;
+    translate: -50% 20%;
+    scale: 0.4;
+    opacity: 0;
+    transition:
+        translate 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 0.2s,
+        scale 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 0.2s,
+        opacity 0.3s 0.2s;
+}
+.pg-promo-gift[data-pg-promo-opened] .pg-promo-gift-prize {
+    translate: -50% -60%;
+    scale: 1;
+    opacity: 1;
+}
+.pg-promo-gift[data-pg-promo-chosen][data-pg-promo-opened] .pg-promo-gift-prize {
+    font-size: clamp(1rem, 4.6vw, 1.375rem);
+}
+
+.pg-promo-gifts-hint {
+    margin: 0;
+    color: var(--pg-promo-muted, #52525b);
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+@media (hover: hover) {
+    dialog.pg-promo[data-pg-promo-state="picking"] .pg-promo-gift:hover {
+        scale: 1.06;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    dialog.pg-promo[data-pg-promo-state="picking"] .pg-promo-gift:not([data-pg-promo-chosen]) svg {
+        animation: none;
+    }
+    .pg-promo-gift,
+    .pg-promo-gift-lid,
+    .pg-promo-gift-prize {
+        transition-duration: 0.01s;
+        transition-delay: 0s;
+    }
+}
+
+/* --- The announcement: a picture across the top, the words, a code or a
+   button. The picture may come fogged, to wipe clear. --- */
+
+dialog.pg-promo-notice[data-pg-promo-shape="modal"] {
+    width: min(30rem, calc(100% - 2rem));
+}
+dialog.pg-promo-notice[data-pg-promo-shape="modal"] .pg-promo-panel {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 3rem 2.5rem 2.5rem;
+}
+dialog.pg-promo-notice[data-pg-promo-image] .pg-promo-panel {
+    padding-top: 0;
+}
+dialog.pg-promo-notice[data-pg-promo-shape="modal"][data-pg-promo-image] .pg-promo-body {
+    padding-top: 1.75rem;
+}
+
+/* The picture: its box sized, the image filling it; edge to edge. */
+.pg-promo-notice-image {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: calc(100% + 5rem);
+    aspect-ratio: 16 / 10;
+    margin: 0 -2.5rem;
+    overflow: hidden;
+    background: var(--pg-promo-code-bg, #e4e4e7);
+}
+dialog.pg-promo-notice[data-pg-promo-shape="sheet"] .pg-promo-notice-image {
+    width: calc(100% + 3rem);
+    margin: 0 -1.5rem;
+    aspect-ratio: 16 / 9;
+}
+.pg-promo-notice-image img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.pg-promo-fog {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+    touch-action: none;
+    transition: opacity 0.6s;
+}
+.pg-promo-fog:active {
+    cursor: grabbing;
+}
+.pg-promo-fog[data-pg-promo-cleared] {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.pg-promo-notice-actions {
+    display: grid;
+    gap: 0.75rem;
+    margin-top: 0.5rem;
+}
+.pg-promo-notice-actions .pg-promo-code {
+    margin: 0;
+}
+.pg-promo-notice-actions .pg-promo-button {
+    margin-top: 0;
+}
+
+/* --- The top bar: one line above the page, a few messages in turn, a
+   clock. In the page's flow, or stuck to the top. --- */
+
+.pg-promo-bar {
+    position: relative;
+    z-index: var(--pg-promo-z, 2147482000);
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-height: var(--pg-promo-bar-height, 2.5rem);
+    padding: 0 2.75rem;
+    overflow: hidden;
+    color: var(--pg-promo-bar-ink, #fff);
+    background: var(--pg-promo-bar-bg, #18181b);
+    font: inherit;
+    font-size: 0.875rem;
+    line-height: 1.3;
+    text-align: center;
+    transition:
+        min-height 0.35s cubic-bezier(0.2, 0.8, 0.2, 1),
+        opacity 0.3s;
+}
+.pg-promo-bar *,
+.pg-promo-bar *::before,
+.pg-promo-bar *::after {
+    box-sizing: border-box;
+}
+.pg-promo-bar[data-pg-promo-bar="sticky"] {
+    position: sticky;
+    top: 0;
+}
+/* Leaving: folds up, so the page moves up under it. */
+.pg-promo-bar[data-pg-promo-leaving] {
+    min-height: 0;
+    height: 0;
+    opacity: 0;
+}
+@starting-style {
+    .pg-promo-bar {
+        min-height: 0;
+        opacity: 0;
+    }
+}
+
+.pg-promo-bar-inner {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem 0.75rem;
+    min-width: 0;
+}
+.pg-promo-bar-track {
+    display: grid;
+    min-width: 0;
+}
+.pg-promo-bar-message {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem 0.625rem;
+    margin: 0;
+    padding: 0.5rem 0;
+    color: inherit;
+    font-weight: 600;
+    animation: pg-promo-bar-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.pg-promo-bar-message[hidden] {
+    display: none;
+}
+.pg-promo-bar[data-pg-promo-from="start"] .pg-promo-bar-message {
+    animation-name: pg-promo-bar-back;
+}
+@keyframes pg-promo-bar-in {
+    from {
+        translate: 1.5rem 0;
+        opacity: 0;
+    }
+}
+@keyframes pg-promo-bar-back {
+    from {
+        translate: -1.5rem 0;
+        opacity: 0;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .pg-promo-bar,
+    .pg-promo-bar-message {
+        animation: none;
+        transition: none;
+    }
+}
+
+.pg-promo-bar-link {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+}
+
+.pg-promo-bar-code {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.125rem 0.125rem 0.125rem 0.5rem;
+    border: 1px dashed currentColor;
+    border-radius: 0.4rem;
+}
+.pg-promo-bar-code .pg-promo-code-value {
+    font-size: 0.8125rem;
+    letter-spacing: 0.08em;
+}
+.pg-promo-bar-copy {
+    height: 1.5rem;
+    padding: 0 0.5rem;
+    border: 0;
+    border-radius: 0.3rem;
+    color: var(--pg-promo-bar-bg, #18181b);
+    background: var(--pg-promo-bar-ink, #fff);
+    font: inherit;
+    font-size: 0.75rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+/* The clock: its digits not jumping as they change. */
+.pg-promo-bar-clock {
+    flex: none;
+    padding: 0.125rem 0.5rem;
+    border-radius: 0.3rem;
+    color: var(--pg-promo-bar-bg, #18181b);
+    background: var(--pg-promo-bar-ink, #fff);
+    font-size: 0.8125rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.pg-promo-bar-step,
+.pg-promo-bar-close {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    color: inherit;
+    background: none;
+    opacity: 0.75;
+    cursor: pointer;
+}
+.pg-promo-bar-close {
+    position: absolute;
+    top: 50%;
+    right: 0.5rem;
+    translate: 0 -50%;
+}
+.pg-promo-bar-step svg,
+.pg-promo-bar-close svg {
+    width: 0.95rem;
+    height: 0.95rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.pg-promo-bar-step[data-pg-promo-next] svg {
+    scale: -1 1;
+}
+@media (hover: hover) {
+    .pg-promo-bar-step:hover,
+    .pg-promo-bar-close:hover {
+        opacity: 1;
+        background: color-mix(in srgb, currentColor 14%, transparent);
+    }
+    .pg-promo-bar-copy:hover {
+        filter: brightness(0.9);
+    }
+}
+
+/* On a narrow screen: the arrows give way to the words; the × stays. */
+@media (max-width: 40rem) {
+    .pg-promo-bar {
+        padding: 0 2.25rem 0 0.75rem;
+        font-size: 0.8125rem;
+    }
+    .pg-promo-bar-step {
+        display: none;
+    }
+    .pg-promo-bar-inner {
+        flex-wrap: wrap;
+    }
+    .pg-promo-bar-message {
+        padding-bottom: 0;
+    }
+    .pg-promo-bar-clock {
+        margin-bottom: 0.5rem;
+    }
+    .pg-promo-bar-inner:not(:has(.pg-promo-bar-clock)) .pg-promo-bar-message {
+        padding-bottom: 0.5rem;
+    }
+}
+
+/* --- The app: a code for the first order there; a QR to scan on a
+   computer, the store's button on a phone. --- */
+
+dialog.pg-promo-app[data-pg-promo-shape="modal"] {
+    width: min(28rem, calc(100% - 2rem));
+}
+dialog.pg-promo-app[data-pg-promo-shape="modal"] .pg-promo-panel {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 3rem 2.5rem 2.5rem;
+}
+
+.pg-promo-app-scan {
+    display: grid;
+    justify-items: center;
+    gap: 0.5rem;
+    margin: 0.25rem 0 0;
+}
+/* The QR: its box sized, the drawing filling it. */
+.pg-promo-qr {
+    display: flex;
+    width: var(--pg-promo-qr-size, 11rem);
+    aspect-ratio: 1;
+    overflow: hidden;
+    border-radius: 0.75rem;
+    box-shadow: 0 0 0 1px var(--pg-promo-code-line, #d4d4d8);
+}
+.pg-promo-qr svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+/* Dark on light, whatever the page's colours: a phone reads it best so. */
+.pg-promo-qr-ground {
+    fill: #fff;
+}
+.pg-promo-qr-dots {
+    fill: var(--pg-promo-qr-ink, #000);
+}
+.pg-promo-app-caption {
+    color: var(--pg-promo-muted, #52525b);
+    font-size: 0.8125rem;
+}
+
+.pg-promo-app-stores {
+    display: flex;
+    justify-content: center;
+    gap: 0.5rem;
+}
+.pg-promo-app-store {
+    display: inline-flex;
+    align-items: center;
+    height: 2.25rem;
+    padding: 0 1rem;
+    border: 1.5px solid var(--pg-promo-code-line, #d4d4d8);
+    border-radius: var(--pg-promo-field-radius, 999px);
+    color: inherit;
+    font-size: 0.875rem;
+    font-weight: 700;
+    text-decoration: none;
+}
+@media (hover: hover) {
+    .pg-promo-app-store:hover {
+        border-color: currentColor;
     }
 }

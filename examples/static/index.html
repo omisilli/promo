@@ -6,7 +6,7 @@
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>promo — example</title>
-        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/promo@0.6.0/index.css" />
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/promo@0.7.0/index.css" />
         <script>
             // Light or dark before the first paint: the switch's choice — one for
             // every example — or the system's.
@@ -298,10 +298,12 @@
             :root {
                 --pg-promo-bg: linear-gradient(90deg, #ececec, #f7f7f7);
             }
-            /* On a dark page, a light tab. */
+            /* On a dark page, a light tab and a light top bar. */
             :root[data-scheme="dark"] {
                 --pg-promo-tab-bg: #ededef;
                 --pg-promo-tab-ink: #18181b;
+                --pg-promo-bar-bg: #ededef;
+                --pg-promo-bar-ink: #18181b;
             }
         </style>
     </head>
@@ -331,7 +333,7 @@
 
             <section>
                 <h2>Biçimler · Formats</h2>
-                <p>Six are here; the rest come one by one.</p>
+                <p>Twelve, each with its settings — and, after them, two helpers: the tab's title, and how often.</p>
             </section>
 
             <article class="card">
@@ -445,8 +447,9 @@ openSignup({
                 <div>
                     <h3>Kazı kartı · The scratch card</h3>
                     <p>
-                        A card to scratch with a finger or the mouse — one, or three to match. What is under the foil
-                        comes from the site before the card shows: <code>scratch</code> asks its server.
+                        A card to scratch with a finger or the mouse — one, or three to match. The card comes first;
+                        a win asks for the e-mail, then gives the code. What is under the foil comes from the site:
+                        <code>scratch</code> asks its server, <code>claim</code> sends the code.
                     </p>
                 </div>
                 <div class="settings">
@@ -478,7 +481,9 @@ openSignup({
                 </div>
                 <p class="note">
                     Half the foil off, the rest goes by itself; "Reveal it all" opens it with a key or a tap. Three
-                    alike win. One card a visitor, kept like the others.
+                    alike win. A loss asks for nothing. One card a visitor, kept like the others — closed before the
+                    form, it opens again scratched, the form waiting. After an order the store knows the visitor: no
+                    form there.
                 </p>
                 <pre><code>import { openScratch } from "@plusguard/promo";
 
@@ -486,8 +491,11 @@ openScratch({
     id: "black-friday",
     tiles: 3,
     title: "Three of a kind and the discount is yours",
-    scratch: (values) => fetch("/api/scratch", { method: "POST", body: JSON.stringify(values) }).then((r) => r.json()),
-    // the site answers { title, text, code, reveal: ["10%", "10%", "10%"] }
+    fields: [{ name: "email", label: "E-mail", type: "email" }],
+    // under the foil: { title, text, win: true, reveal: ["10%", "10%", "10%"] } — no code yet
+    scratch: () => fetch("/api/scratch", { method: "POST" }).then((r) => r.json()),
+    // a win, the form sent: { title, text, code }
+    claim: (values) => fetch("/api/scratch/claim", { method: "POST", body: JSON.stringify(values) }).then((r) => r.json()),
 });</code></pre>
             </article>
 
@@ -649,6 +657,408 @@ const goal = showCartGoal({
 cart.on("change", () => goal.update(cart.total));</code></pre>
             </article>
 
+            <article class="card">
+                <div>
+                    <h3>Kupon + ürünler · Coupon + products</h3>
+                    <p>
+                        A code for everyone and a few products to come back for — what is in the cart, what goes with
+                        it, the best sellers. For a cart left behind, and for the back button from an ad.
+                    </p>
+                </div>
+                <div class="settings">
+                    <div class="setting">
+                        <span>Yerleşim · Layout</span>
+                        <div class="choice" role="group" aria-label="Layout" data-set="pLayout">
+                            <button type="button" data-value="modal">Modal</button>
+                            <button type="button" data-value="sheet">Sheet</button>
+                            <button type="button" data-value="page">Whole page</button>
+                        </div>
+                    </div>
+                    <div class="setting">
+                        <span>Gösterdiği · Shows</span>
+                        <div class="choice" role="group" aria-label="Shows" data-set="pKind">
+                            <button type="button" data-value="back">Best sellers</button>
+                            <button type="button" data-value="cart">The cart</button>
+                            <button type="button" data-value="added">Goes with it</button>
+                        </div>
+                    </div>
+                    <div class="setting">
+                        <span>Ürünlerde · On products</span>
+                        <div class="choice" role="group" aria-label="On products" data-set="pAdd">
+                            <button type="button" data-value="add">Add to cart</button>
+                            <button type="button" data-value="none">A link only</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="actions">
+                    <button type="button" class="button" data-show-picks>Show the coupon</button>
+                </div>
+                <p class="note">
+                    The products are the site's: a name, a price, a picture, a link. "Add to cart" calls the site — here
+                    it fills the cart of the goal bar above. Best sellers leave by "Leave anyway"; on a narrow screen a
+                    modal opens as a sheet, the products a row to swipe.
+                </p>
+                <pre><code>import { openPicks } from "@plusguard/promo";
+
+openPicks({
+    layout: "page",
+    title: "Before you go, take a look",
+    coupon: { code: "STAY10", text: "10% off — today only" },
+    products: bestSellers.map((p) => ({ name: p.name, price: p.price, image: p.image, href: p.url })),
+    onAdd: (product, i) => cart.add(bestSellers[i].id),
+    leave: { label: "Leave anyway", onClick: () => history.back() },
+});</code></pre>
+            </article>
+
+            <article class="card">
+                <div>
+                    <h3>Geri sayım · Countdown</h3>
+                    <p>
+                        The time left to an offer: a campaign's end, the same for everyone — or a visitor's own minutes,
+                        kept so a reload does not start them again. In the page, or across its top or bottom.
+                    </p>
+                </div>
+                <div class="settings">
+                    <div class="setting">
+                        <span>Yeri · Place</span>
+                        <div class="choice" role="group" aria-label="Place" data-set="dPlace">
+                            <button type="button" data-value="inline">In the page</button>
+                            <button type="button" data-value="top">Top of the page</button>
+                            <button type="button" data-value="bottom">Bottom of the page</button>
+                        </div>
+                    </div>
+                    <div class="setting">
+                        <span>Bitişi · Ends</span>
+                        <div class="choice" role="group" aria-label="Ends" data-set="dEnds">
+                            <button type="button" data-value="date">Tonight, for everyone</button>
+                            <button type="button" data-value="minutes">15 minutes each</button>
+                        </div>
+                    </div>
+                    <div class="setting">
+                        <span>Yanında · Beside it</span>
+                        <div class="choice" role="group" aria-label="Beside it" data-set="dWith">
+                            <button type="button" data-value="code">A code</button>
+                            <button type="button" data-value="action">A button</button>
+                            <button type="button" data-value="none">Nothing</button>
+                        </div>
+                    </div>
+                </div>
+                <div data-countdown-spot></div>
+                <div class="actions">
+                    <button type="button" class="button" data-show-countdown>Show the countdown</button>
+                    <button type="button" class="button secondary" data-remove-countdown>Take it away</button>
+                    <button type="button" class="button secondary" data-restart-countdown>Start over</button>
+                </div>
+                <p class="note">
+                    A visitor's minutes run from the first time it shows; Start over forgets them. At the end the clock
+                    gives way to "The sale is over" — or goes. A timer that starts again on every visit is one
+                    customers see through.
+                </p>
+                <pre><code>import { showCountdown } from "@plusguard/promo";
+
+showCountdown({
+    until: "2026-11-30T23:59:59+03:00", // or minutes: 15, for each visitor
+    title: "Black Friday ends in",
+    code: "BF20",
+    place: "top",
+    ended: "Black Friday is over",
+});</code></pre>
+            </article>
+
+
+            <article class="card">
+                <div>
+                    <h3>Hediye kutusu · Gift boxes</h3>
+                    <p>
+                        A few boxes to pick from; the chosen one opens, then the others show what they held. Like the
+                        scratch card, the game comes first and a win asks for the e-mail. <code>open</code> asks the
+                        site what is inside.
+                    </p>
+                </div>
+                <div class="settings">
+                    <div class="setting">
+                        <span>Yerleşim · Layout</span>
+                        <div class="choice" role="group" aria-label="Layout" data-set="bLayout">
+                            <button type="button" data-value="modal">Modal</button>
+                            <button type="button" data-value="sheet">Sheet</button>
+                        </div>
+                    </div>
+                    <div class="setting">
+                        <span>Kutular · Boxes</span>
+                        <div class="choice" role="group" aria-label="Boxes" data-set="bBoxes">
+                            <button type="button" data-value="3">Three</button>
+                            <button type="button" data-value="4">Four</button>
+                        </div>
+                    </div>
+                    <div class="setting">
+                        <span>İstenen bilgi · Asks for</span>
+                        <div class="choice" role="group" aria-label="Asks for" data-set="bAsks">
+                            <button type="button" data-value="email">E-mail</button>
+                            <button type="button" data-value="none">Nothing</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="actions">
+                    <button type="button" class="button" data-show="gift">Show the boxes</button>
+                    <button type="button" class="button secondary" data-forget>Start over</button>
+                </div>
+                <p class="note">
+                    One pick a visitor, kept like the others: opened again, the boxes are as they were left. The boxes
+                    take the accent colour; a narrow screen gets a sheet.
+                </p>
+                <pre><code>import { openGifts } from "@plusguard/promo";
+
+openGifts({
+    id: "new-year",
+    boxes: 3,
+    title: "Pick a box",
+    fields: [{ name: "email", label: "E-mail", type: "email" }],
+    // { title, text, win: true, reveal: ["10%", "Free shipping", "₺150"] } — the chosen box first
+    open: () => fetch("/api/gifts", { method: "POST" }).then((r) => r.json()),
+    claim: (values) => fetch("/api/gifts/claim", { method: "POST", body: JSON.stringify(values) }).then((r) => r.json()),
+});</code></pre>
+            </article>
+
+            <article class="card">
+                <div>
+                    <h3>Duyuru · Announcement</h3>
+                    <p>
+                        A picture, a few words, a code or a button — no form, no game. A new collection, a sale, a word
+                        of trust. The picture may come fogged: the visitor wipes it clear with a finger.
+                    </p>
+                </div>
+                <div class="settings">
+                    <div class="setting">
+                        <span>Yerleşim · Layout</span>
+                        <div class="choice" role="group" aria-label="Layout" data-set="nLayout">
+                            <button type="button" data-value="modal">Modal</button>
+                            <button type="button" data-value="sheet">Sheet</button>
+                        </div>
+                    </div>
+                    <div class="setting">
+                        <span>Görsel · A picture</span>
+                        <div class="choice" role="group" aria-label="A picture" data-set="nImage">
+                            <button type="button" data-value="clear">Clear</button>
+                            <button type="button" data-value="fog">Fogged, to wipe</button>
+                            <button type="button" data-value="none">None</button>
+                        </div>
+                    </div>
+                    <div class="setting">
+                        <span>Altında · Below it</span>
+                        <div class="choice" role="group" aria-label="Below it" data-set="nWith">
+                            <button type="button" data-value="code">A code</button>
+                            <button type="button" data-value="action">A button</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="actions">
+                    <button type="button" class="button" data-show="notice">Show the announcement</button>
+                </div>
+                <p class="note">
+                    Half wiped, the fog goes by itself; it only hides the picture, so the words and the code are there
+                    for everyone from the start. A link button leaves the window open behind it, for the way back.
+                </p>
+                <pre><code>import { openNotice } from "@plusguard/promo";
+
+openNotice({
+    image: "/promo/summer.jpg",
+    wipe: "Wipe to see", // the picture fogged
+    offer: "Up to 40% off",
+    title: "The summer collection is here",
+    code: "SUMMER",
+    action: { label: "Shop the collection", href: "/summer" },
+});</code></pre>
+            </article>
+
+            <article class="card">
+                <div>
+                    <h3>Üst şerit · Top bar</h3>
+                    <p>
+                        One line above the page: free shipping, a code, a few messages in turn — a clock beside them.
+                        In the page's flow, or stuck to the top as the page scrolls.
+                    </p>
+                </div>
+                <div class="settings">
+                    <div class="setting">
+                        <span>Yeri · Place</span>
+                        <div class="choice" role="group" aria-label="Place" data-set="rPlace">
+                            <button type="button" data-value="flow">In the flow</button>
+                            <button type="button" data-value="sticky">Stays at the top</button>
+                        </div>
+                    </div>
+                    <div class="setting">
+                        <span>Mesajlar · Messages</span>
+                        <div class="choice" role="group" aria-label="Messages" data-set="rMessages">
+                            <button type="button" data-value="one">One</button>
+                            <button type="button" data-value="three">Three in turn</button>
+                        </div>
+                    </div>
+                    <div class="setting">
+                        <span>Saat · Clock</span>
+                        <div class="choice" role="group" aria-label="Clock" data-set="rClock">
+                            <button type="button" data-value="tonight">To tonight</button>
+                            <button type="button" data-value="none">None</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="actions">
+                    <button type="button" class="button" data-show-bar>Show the bar</button>
+                    <button type="button" class="button secondary" data-remove-bar>Take it away</button>
+                </div>
+                <p class="note">
+                    The messages turn every four seconds and wait while the pointer or the focus is on the bar; the
+                    arrows step through them. On a narrow screen the arrows give way to the words.
+                </p>
+                <pre><code>import { showBar } from "@plusguard/promo";
+
+showBar({
+    id: "top-bar",
+    sticky: true,
+    until: "2026-11-30T23:59:59+03:00",
+    messages: [
+        { text: "Free shipping over ₺1,000", href: "/shipping" },
+        { text: "10% off your first order:", code: "HELLO10" },
+        "Easy returns within 14 days",
+    ],
+});</code></pre>
+            </article>
+
+            <article class="card">
+                <div>
+                    <h3>Uygulama + QR · App + QR</h3>
+                    <p>
+                        A code for the first order in the app. On a computer a QR to scan with the phone; on a phone the
+                        button of its store. The QR is drawn here, with no library.
+                    </p>
+                </div>
+                <div class="settings">
+                    <div class="setting">
+                        <span>Yerleşim · Layout</span>
+                        <div class="choice" role="group" aria-label="Layout" data-set="aLayout">
+                            <button type="button" data-value="modal">Modal</button>
+                            <button type="button" data-value="sheet">Sheet</button>
+                        </div>
+                    </div>
+                    <div class="setting">
+                        <span>Cihaz · Seen on</span>
+                        <div class="choice" role="group" aria-label="Seen on" data-set="aDevice">
+                            <button type="button" data-value="auto">This device</button>
+                            <button type="button" data-value="computer">A computer</button>
+                            <button type="button" data-value="ios">An iPhone</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="actions">
+                    <button type="button" class="button" data-show="app">Show the app window</button>
+                </div>
+                <p class="note">
+                    The QR holds one link that sends each phone to its store; the store buttons under it are plain
+                    words, no official badges. The QR stays dark on light in a dark page too — phones read it best so.
+                </p>
+                <pre><code>import { openApp } from "@plusguard/promo";
+
+openApp({
+    offer: "₺100 off",
+    title: "Your first order in the app",
+    url: "https://example.com/app", // sends each phone to its store
+    ios: "https://apps.apple.com/…",
+    android: "https://play.google.com/store/apps/details?id=…",
+    code: "APP100",
+});</code></pre>
+            </article>
+
+            <section>
+                <h2>Yardımcılar · Helpers</h2>
+                <p>Not formats of their own: a word in the tab's title, and how often each format may show.</p>
+            </section>
+
+            <article class="card">
+                <div>
+                    <h3>Sekme başlığı · Tab title</h3>
+                    <p>
+                        While the visitor is on another tab, this one's title says something — "Your cart is waiting",
+                        "10% off inside" — in turn with its own. Back on the page, the title is its own again.
+                    </p>
+                </div>
+                <div class="settings">
+                    <div class="setting">
+                        <span>Mesaj · Message</span>
+                        <div class="choice" role="group" aria-label="Message" data-set="wWords">
+                            <button type="button" data-value="one">One</button>
+                            <button type="button" data-value="two">Two in turn</button>
+                        </div>
+                    </div>
+                    <div class="setting">
+                        <span>Simge · Icon</span>
+                        <div class="choice" role="group" aria-label="Icon" data-set="wIcon">
+                            <button type="button" data-value="own">Its own</button>
+                            <button type="button" data-value="gift">A gift</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="actions">
+                    <button type="button" class="button" data-away-on>Turn it on</button>
+                    <button type="button" class="button secondary" data-away-off>Turn it off</button>
+                </div>
+                <p class="note" data-away-status>Off.</p>
+                <pre><code>import { showAwayTitle } from "@plusguard/promo";
+
+// When the cart has something in it:
+const away = showAwayTitle({ messages: ["🛍️ Your cart is waiting", "10% off inside"], icon: "/gift.png" });
+
+// Emptied: away.remove();</code></pre>
+            </article>
+
+            <article class="card">
+                <div>
+                    <h3>Sıklık sınırı · Frequency</h3>
+                    <p>
+                        How often a format may show: so many times in a visit, so many days after a close, never again
+                        after an order. Each window counts its showings and closes under its <code>id</code>;
+                        <code>shouldShowPromo</code> asks the rules before it opens.
+                    </p>
+                </div>
+                <div class="settings">
+                    <div class="setting">
+                        <span>Ziyarette · Per visit</span>
+                        <div class="choice" role="group" aria-label="Per visit" data-set="fVisit">
+                            <button type="button" data-value="1">Once</button>
+                            <button type="button" data-value="2">Twice</button>
+                            <button type="button" data-value="0">No limit</button>
+                        </div>
+                    </div>
+                    <div class="setting">
+                        <span>Kapatınca · After a close</span>
+                        <div class="choice" role="group" aria-label="After a close" data-set="fClose">
+                            <button type="button" data-value="1">Wait a day</button>
+                            <button type="button" data-value="7">Wait a week</button>
+                            <button type="button" data-value="0">Show again</button>
+                        </div>
+                    </div>
+                    <div class="setting">
+                        <span>Sipariş sonrası · After an order</span>
+                        <div class="choice" role="group" aria-label="After an order" data-set="fOrder">
+                            <button type="button" data-value="never">Never again</button>
+                            <button type="button" data-value="still">Still shows</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="actions">
+                    <button type="button" class="button" data-limit-try>Try to show it</button>
+                    <button type="button" class="button secondary" data-limit-order>Place an order</button>
+                    <button type="button" class="button secondary" data-forget>Start over</button>
+                </div>
+                <p class="note" data-limit-status></p>
+                <pre><code>import { shouldShowPromo, openSignup, promoOrdered } from "@plusguard/promo";
+
+if (shouldShowPromo("first-order", { perVisit: 1, daysAfterClose: 7, afterOrder: false })) {
+    openSignup({ id: "first-order", /* … */ });
+}
+
+// On the thank-you page:
+promoOrdered();</code></pre>
+            </article>
+
             <section>
                 <h2>Senaryolar · Scenarios</h2>
                 <p>
@@ -672,22 +1082,22 @@ cart.on("change", () => goal.update(cart.total));</code></pre>
         </main>
 
         <script type="module">
-            import { openWheel, openSignup, openScratch, showTab, showCorner, showCartGoal, forgetPromo } from "https://cdn.jsdelivr.net/npm/@plusguard/promo@0.6.0/dist/index.js";
+            import { openWheel, openSignup, openScratch, openGifts, openNotice, openPicks, openApp, showTab, showCorner, showCartGoal, showCountdown, showBar, showAwayTitle, shouldShowPromo, getPromoSeen, promoOrdered, forgetPromo } from "https://cdn.jsdelivr.net/npm/@plusguard/promo@0.7.0/dist/index.js";
 
             // --- What the windows say, in both languages. ---
             const FORMATS = {
                 wheel: { tr: "Çark", en: "Wheel", ready: true },
                 scratch: { tr: "Kazı kartı", en: "Scratch cards", ready: true },
-                gift: { tr: "Hediye kutusu", en: "Gift boxes" },
+                gift: { tr: "Hediye kutusu", en: "Gift boxes", ready: true },
                 signup: { tr: "Form karşılığı kod", en: "Sign-up code", ready: true },
-                products: { tr: "Kupon + ürünler", en: "Coupon + products" },
+                products: { tr: "Kupon + ürünler", en: "Coupon + products", ready: true },
                 corner: { tr: "Köşe kartı", en: "Corner card", ready: true },
                 tab: { tr: "Kenar sekmesi", en: "Side tab", ready: true },
-                countdown: { tr: "Geri sayım", en: "Countdown" },
-                bar: { tr: "Üst şerit", en: "Top bar" },
+                countdown: { tr: "Geri sayım", en: "Countdown", ready: true },
+                bar: { tr: "Üst şerit", en: "Top bar", ready: true },
                 shipping: { tr: "Kargo çubuğu", en: "Cart goal bar", ready: true },
-                notice: { tr: "Duyuru", en: "Announcement" },
-                app: { tr: "Uygulama + QR", en: "App + QR" },
+                notice: { tr: "Duyuru", en: "Announcement", ready: true },
+                app: { tr: "Uygulama + QR", en: "App + QR", ready: true },
             };
 
             const SCENARIOS = [
@@ -697,6 +1107,7 @@ cart.on("change", () => goal.update(cart.total));</code></pre>
                     en: ["First visit", "Someone new to the store; after a few seconds, or once part of the page is scrolled."],
                     formats: ["wheel", "signup", "scratch", "tab"],
                     wheel: ["Çark Çevir, İndirimi Kazan!", "Spin the wheel, win a discount!"],
+                    gift: [["Hoş geldin hediyen", "Bir kutu seç, içindeki senin."], ["A welcome gift", "Pick a box — what is inside is yours."]],
                     scratch: [["Kazı, kazan!", "Kartı kazı, altındaki indirim senin."], ["Scratch and win!", "Scratch the card — the discount under it is yours."]],
                     signup: [["%10 indirim", "İlk siparişine özel", "E-postanı bırak, kodun hemen gelsin."], ["10% off", "On your first order", "Leave your e-mail and get your code now."]],
                 },
@@ -741,6 +1152,7 @@ cart.on("change", () => goal.update(cart.total));</code></pre>
                     tr: ["Ödeme sayfasından çıkış", "Ödeme adımında ayrılmak üzere — burada indirimden çok güven işe yarar: kargo, iade, güvenli ödeme."],
                     en: ["Leaving the checkout", "About to leave the payment step — trust works better than a discount here: shipping, returns, safe payment."],
                     formats: ["notice", "corner"],
+                    notice: "trust",
                 },
                 {
                     id: "coupon",
@@ -780,6 +1192,7 @@ cart.on("change", () => goal.update(cart.total));</code></pre>
                     en: ["Close to a cart threshold", "What is left to free shipping or to the next discount."],
                     formats: ["shipping", "notice"],
                     goalTiers: true,
+                    notice: "shipping",
                 },
                 {
                     id: "idle",
@@ -804,6 +1217,7 @@ cart.on("change", () => goal.update(cart.total));</code></pre>
                     en: ["From a campaign link", "Arrives from an ad, an e-mail or a social post (UTM)."],
                     formats: ["wheel", "notice"],
                     wheel: ["Reklamdan gelene özel çark", "A wheel for our ad's visitors"],
+                    notice: "ad",
                 },
                 {
                     id: "dates",
@@ -811,6 +1225,7 @@ cart.on("change", () => goal.update(cart.total));</code></pre>
                     en: ["A date range", "Black Friday, the end of the year — closes by itself when it is over."],
                     formats: ["bar", "countdown", "scratch", "gift"],
                     scratch: [["Black Friday kartı", "Üç aynısı gelirse indirim senin."], ["The Black Friday card", "Three of a kind and the discount is yours."]],
+                    gift: [["Yeni yıl hediyen burada", "Bir kutu seç, içindeki senin."], ["Your New Year gift is here", "Pick a box — what is inside is yours."]],
                     tiles: 3,
                 },
                 {
@@ -836,6 +1251,7 @@ cart.on("change", () => goal.update(cart.total));</code></pre>
                     formats: ["signup", "scratch"],
                     signup: [["%15 indirim", "Bir sonraki siparişine", "Arkadaşını getir, ikiniz de %15 kazanın."], ["15% off", "On your next order", "Bring a friend and you both get 15% off."]],
                     scratch: [["Teşekkürler! Bir kart da bizden", "Kazı, bir sonraki siparişindeki indirimini gör."], ["Thank you! A card from us", "Scratch it to see your discount on your next order."]],
+                    scratchAsks: false,
                 },
             ];
 
@@ -868,7 +1284,8 @@ cart.on("change", () => goal.update(cart.total));</code></pre>
                     goals: ["Ücretsiz kargo", "%5 indirim", "%10 indirim"],
                     money: (n) => `${n.toLocaleString("tr-TR")} TL`,
                     ready: ["Kodun hazır!", "500 TL ve üzeri alışverişlerde geçerli."],
-                    labels: { close: "Kapat", spin: "Çevir", spinning: "Çark dönüyor…", claim: "Kodumu göster", claiming: "Bir saniye…", start: "Kartımı al", starting: "Bir saniye…", scratch: "Kazımak için sürükle", revealAll: "Hepsini aç", goalLeft: "{goal} için {amount} daha", goalDone: "{goal} senin!", email: "E-posta", copy: "Kopyala", copied: "Kopyalandı", continue: "Alışverişe devam et", error: "Bir sorun oldu, tekrar dener misin?" },
+                    claimText: "Kodunu almak için e-postanı bırak.",
+                    labels: { close: "Kapat", spin: "Çevir", spinning: "Çark dönüyor…", claim: "Kodumu göster", claiming: "Bir saniye…", retry: "Tekrar dene", pick: "Bir kutu seç", scratch: "Kazımak için sürükle", revealAll: "Hepsini aç", add: "Sepete ekle", added: "Eklendi", days: "gün", hours: "saat", minutes: "dk", seconds: "sn", announcement: "Duyuru", previous: "Önceki", next: "Sonraki", scan: "Telefonunun kamerasıyla okut", getApp: "Uygulamayı indir", goalLeft: "{goal} için {amount} daha", goalDone: "{goal} senin!", email: "E-posta", copy: "Kopyala", copied: "Kopyalandı", continue: "Alışverişe devam et", error: "Bir sorun oldu, tekrar dener misin?" },
                 },
                 en: {
                     text: "Today might be your lucky day.",
@@ -885,6 +1302,7 @@ cart.on("change", () => goal.update(cart.total));</code></pre>
                     goals: ["free shipping", "5% off", "10% off"],
                     money: (n) => `₺${n.toLocaleString("en")}`,
                     ready: ["Your code is ready!", "On orders of ₺500 and more."],
+                    claimText: "Leave your e-mail to get your code.",
                     labels: {},
                 },
             };
@@ -905,7 +1323,7 @@ cart.on("change", () => goal.update(cart.total));</code></pre>
 
             // --- Settings: kept in this browser. ---
             const KEY = "pg-example-promo";
-            const defaults = { lang: "tr", layout: "side", asks: "phone", logo: "logo", sLayout: "modal", sAsks: "email", sImage: "image", xLayout: "modal", xTiles: "one", xAsks: "email", tSide: "right", tOpens: "signup", tAfter: "tab", cCorner: "bottom-left", cKind: "returning", cAfter: "tab", gPlace: "cart", gSteps: "tiers" };
+            const defaults = { lang: "tr", layout: "side", asks: "phone", logo: "logo", sLayout: "modal", sAsks: "email", sImage: "image", xLayout: "modal", xTiles: "one", xAsks: "email", tSide: "right", tOpens: "signup", tAfter: "tab", cCorner: "bottom-left", cKind: "returning", cAfter: "tab", gPlace: "cart", gSteps: "tiers", pLayout: "modal", pKind: "back", pAdd: "add", dPlace: "inline", dEnds: "date", dWith: "code", bLayout: "modal", bBoxes: "3", bAsks: "email", nLayout: "modal", nImage: "fog", nWith: "code", rPlace: "sticky", rMessages: "three", rClock: "tonight", aLayout: "modal", aDevice: "auto", wWords: "two", wIcon: "gift", fVisit: "1", fClose: "1", fOrder: "never" };
             let s = { ...defaults };
             try {
                 s = { ...defaults, ...JSON.parse(localStorage.getItem(KEY) || "{}") };
@@ -1001,7 +1419,8 @@ cart.on("change", () => goal.update(cart.total));</code></pre>
                 const [title, text] = scenario.scratch[s.lang === "tr" ? 0 : 1];
                 const tiles = scenario.tiles ?? (s.xTiles === "three" ? 3 : 1);
                 const label = (p) => p[s.lang][0].replace("\n", " ");
-                const asks = s.xAsks === "email";
+                // After an order the store knows the visitor: no form.
+                const asks = s.xAsks === "email" && scenario.scratchAsks !== false;
                 openScratch({
                     id: "example-scratch-" + scenario.id,
                     layout: s.xLayout,
@@ -1028,7 +1447,14 @@ cart.on("change", () => goal.update(cart.total));</code></pre>
                                       .slice(0, tiles)
                                       .map(label)
                                 : label(p);
+                        // A win with a form: the code waits for it.
+                        if (asks && !p.lose) return { segment: p.id, title: p[s.lang][1], text: t.claimText, win: true, reveal };
                         return { title: p[s.lang][1], text: p[s.lang][2], code: p.lose ? undefined : code(), reveal };
+                    },
+                    claim: async (values, prize) => {
+                        await new Promise((r) => setTimeout(r, 400));
+                        const p = PRIZES.find((x) => x.id === prize.segment) ?? PRIZES[0];
+                        return { title: p[s.lang][1], text: p[s.lang][2], code: code() };
                     },
                 });
             }
@@ -1037,8 +1463,15 @@ cart.on("change", () => goal.update(cart.total));</code></pre>
                 wheel: showWheel,
                 signup: showSignup,
                 scratch: showScratch,
+                gift: showGifts,
+                notice: (sc) => showNotice(sc.notice ?? "summer"),
+                bar: () => topBar(),
+                app: () => showApp(),
                 tab: (sc) => leaveTab(sc.signup ? "signup" : "wheel", sc),
                 corner: (sc) => cornerCard(sc),
+                products: (sc) => showPicks(sc.id),
+                // From the table: across the top — the cart's minutes, or the campaign's night.
+                countdown: (sc) => countdown(sc.id === "cart" ? "minutes" : "date", s.dPlace === "inline" ? "top" : s.dPlace),
                 // From the table: something in the cart, the bar across the top.
                 shipping: (sc) => {
                     if (!total) total = 750;
@@ -1093,6 +1526,8 @@ cart.on("change", () => goal.update(cart.total));</code></pre>
             const PICTURES = {
                 dress: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="#efe9e1"/><path d="M48 22h24l4 14-6 6 14 56H36l14-56-6-6z" fill="#7a7a72"/></svg>',
                 belt: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="#efe9e1"/><rect x="14" y="52" width="92" height="16" rx="3" fill="#6b5a4a"/><rect x="30" y="47" width="22" height="26" rx="3" fill="none" stroke="#c9a86a" stroke-width="5"/></svg>',
+                bag: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="#efe9e1"/><path d="M45 52c0-16 30-16 30 0" fill="none" stroke="#a8814f" stroke-width="5"/><path d="M32 52h56l-6 38H38z" fill="#d9b77a"/></svg>',
+                scarf: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="#efe9e1"/><path d="M30 34h60l-8 14H38z" fill="#b5485d"/><path d="M50 48h13l-4 46H46z" fill="#c9617a"/><path d="M62 48h12l7 40-12 4z" fill="#b5485d"/></svg>',
             };
             let corner = null;
             function cornerCard(scenario) {
@@ -1116,8 +1551,115 @@ cart.on("change", () => goal.update(cart.total));</code></pre>
             document.querySelector("[data-show-corner]").addEventListener("click", () => cornerCard(SCENARIOS.find((sc) => sc.id === s.cKind)));
             document.querySelector("[data-remove-corner]").addEventListener("click", () => corner?.remove());
 
+            // The coupon with products: the best sellers, what is in the cart, what
+            // goes with it — each with its own code.
+            const GOODS = {
+                dress: { price: 1250, was: 1560, tr: ["Keten Gömlek Elbise", "-%20"], en: ["Linen shirt dress", "-20%"] },
+                bag: { price: 690, tr: ["Hasır Çanta", "Çok satan"], en: ["Straw bag", "Best seller"] },
+                scarf: { price: 520, was: 650, tr: ["İpek Eşarp"], en: ["Silk scarf"] },
+                belt: { price: 450, tr: ["Deri Kemer"], en: ["Leather belt"] },
+            };
+            const PICKS = {
+                back: {
+                    code: "KAL10",
+                    goods: ["dress", "bag", "scarf", "belt"],
+                    tr: ["Gitmeden önce bunlara bir bak", "Çok satanlar burada — kodun da hazır.", "Bugüne özel %10 indirim", "Yine de çık"],
+                    en: ["Before you go, take a look", "Our best sellers — and a code for you.", "10% off — today only", "Leave anyway"],
+                },
+                cart: {
+                    code: "SEPET5",
+                    goods: ["dress", "belt"],
+                    tr: ["Sepetin seni bekliyor", "Siparişini şimdi tamamla, %5 bizden.", "Sepete özel %5 indirim"],
+                    en: ["Your cart is waiting", "Finish your order now and take 5% off.", "5% off your cart"],
+                },
+                added: {
+                    code: "IKINCI15",
+                    goods: ["belt", "bag", "scarf"],
+                    tr: ["Bununla iyi gider", "Elbisenle birlikte al, ikincisinde %15 indirim.", "İkinci üründe %15 indirim"],
+                    en: ["Goes well with it", "Take one with your dress — 15% off the second.", "15% off the second item"],
+                },
+            };
+            function showPicks(kind) {
+                const t = TEXT[s.lang];
+                const p = PICKS[kind];
+                const [title, text, offer, leave] = p[s.lang];
+                openPicks({
+                    layout: s.pLayout,
+                    title,
+                    text,
+                    coupon: { code: p.code, text: offer },
+                    products: p.goods.map((g) => ({
+                        name: GOODS[g][s.lang][0],
+                        badge: GOODS[g][s.lang][1],
+                        price: t.money(GOODS[g].price),
+                        was: GOODS[g].was ? t.money(GOODS[g].was) : undefined,
+                        image: "data:image/svg+xml," + encodeURIComponent(PICTURES[g]),
+                        href: "#" + g,
+                    })),
+                    // The site's cart: here, the goal bar's.
+                    onAdd:
+                        s.pAdd === "add"
+                            ? async (product, i) => {
+                                  await new Promise((r) => setTimeout(r, 300));
+                                  total += GOODS[p.goods[i]].price;
+                                  paintCart();
+                              }
+                            : undefined,
+                    // On a site: history.back().
+                    leave: leave ? { label: leave, onClick: () => {} } : undefined,
+                    labels: t.labels,
+                });
+            }
+            document.querySelector("[data-show-picks]").addEventListener("click", () => showPicks(s.pKind));
+
+            // The countdown: the campaign ends tonight, or the visitor has 15 minutes.
+            const CLOCK = {
+                date: {
+                    code: "BUGUN20",
+                    tr: ["Kampanya bu gece bitiyor", "Tüm ürünlerde %20 indirim.", "Alışverişe başla", "Kampanya bitti"],
+                    en: ["The sale ends tonight", "20% off everything.", "Shop the sale", "The sale is over"],
+                },
+                minutes: {
+                    code: "SEPET5",
+                    tr: ["Sepetine özel %5", "Kod 15 dakika geçerli.", "Sepete git", "Süre doldu"],
+                    en: ["5% off your cart", "The code is good for 15 minutes.", "Go to cart", "Time is up"],
+                },
+            };
+            let clock = null;
+            function countdown(kind = s.dEnds, place = s.dPlace) {
+                const c = CLOCK[kind];
+                const [title, text, action, ended] = c[s.lang];
+                const tonight = new Date();
+                tonight.setHours(23, 59, 59, 999);
+                clock = showCountdown({
+                    id: "example-countdown",
+                    until: kind === "date" ? tonight : undefined,
+                    minutes: kind === "minutes" ? 15 : undefined,
+                    title,
+                    text,
+                    code: s.dWith === "code" ? c.code : undefined,
+                    action: s.dWith === "action" ? { label: action, href: "#sale" } : undefined,
+                    target: place === "inline" ? document.querySelector("[data-countdown-spot]") : undefined,
+                    place: place === "inline" ? undefined : place,
+                    ended,
+                    labels: TEXT[s.lang].labels,
+                });
+            }
+            document.querySelector("[data-show-countdown]").addEventListener("click", () => countdown());
+            document.querySelector("[data-remove-countdown]").addEventListener("click", () => clock?.remove());
+            document.querySelector("[data-restart-countdown]").addEventListener("click", () => {
+                forgetPromo("example-countdown");
+                if (s.dPlace === "inline" || clock?.element.isConnected) countdown();
+            });
+            // A setting changed: the countdown again, as set.
+            document.querySelectorAll('[data-set="dPlace"], [data-set="dEnds"], [data-set="dWith"], [data-set="lang"]').forEach((group) =>
+                group.addEventListener("click", () => {
+                    if (s.dPlace === "inline" || clock?.element.isConnected) countdown();
+                }),
+            );
+
             // The side tab: the offer, or a word for the window it opens.
-            const TAB = { wheel: ["Çarkı çevir", "Spin the wheel"], scratch: ["Kartını kazı", "Scratch your card"] };
+            const TAB = { wheel: ["Çarkı çevir", "Spin the wheel"], scratch: ["Kartını kazı", "Scratch your card"], gift: ["Hediyeni seç", "Pick your gift"] };
             let tab = null;
             function leaveTab(kind, scenario) {
                 const i = s.lang === "tr" ? 0 : 1;
@@ -1135,6 +1677,209 @@ cart.on("change", () => goal.update(cart.total));</code></pre>
             }
             document.querySelector("[data-show-tab]").addEventListener("click", () => leaveTab(s.tOpens, SCENARIOS[0]));
             document.querySelector("[data-remove-tab]").addEventListener("click", () => tab?.remove());
+
+
+            // Gift boxes: the chosen one's prize first, then what the others held.
+            function showGifts(scenario) {
+                const t = TEXT[s.lang];
+                const [title, text] = (scenario.gift ?? SCENARIOS[0].gift)[s.lang === "tr" ? 0 : 1];
+                const boxes = Number(s.bBoxes);
+                const label = (p) => p[s.lang][0].replace("\n", " ");
+                const asks = s.bAsks === "email";
+                openGifts({
+                    id: "example-gifts-" + scenario.id,
+                    layout: s.bLayout,
+                    boxes,
+                    title,
+                    text,
+                    fields: asks ? [{ name: "email", label: t.email, type: "email" }] : [],
+                    consents: asks
+                        ? [
+                              { name: "kvkk", html: t.kvkk, required: true },
+                              { name: "etk", html: t.etk },
+                          ]
+                        : [],
+                    labels: t.labels,
+                    onClose: (r) => left(r, "gift", scenario),
+                    open: async () => {
+                        await new Promise((r) => setTimeout(r, 400));
+                        const p = pick();
+                        const others = PRIZES.filter((x) => x !== p && !x.lose)
+                            .sort(() => Math.random() - 0.5)
+                            .slice(0, boxes - 1)
+                            .map(label);
+                        const reveal = [label(p), ...others];
+                        if (asks && !p.lose) return { segment: p.id, title: p[s.lang][1], text: t.claimText, win: true, reveal };
+                        return { title: p[s.lang][1], text: p[s.lang][2], code: p.lose ? undefined : code(), reveal };
+                    },
+                    claim: async (values, prize) => {
+                        await new Promise((r) => setTimeout(r, 400));
+                        const p = PRIZES.find((x) => x.id === prize.segment) ?? PRIZES[0];
+                        return { title: p[s.lang][1], text: p[s.lang][2], code: code() };
+                    },
+                });
+            }
+
+            // The announcement: a new collection, a word of trust, free shipping, an ad's welcome.
+            const BANNER =
+                "data:image/svg+xml," +
+                encodeURIComponent(
+                    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd43b"/><stop offset="1" stop-color="#ff922b"/></linearGradient></defs><rect width="800" height="500" fill="url(#s)"/><circle cx="560" cy="190" r="110" fill="#fff3bf"/><path d="M0 330Q200 280 400 330T800 330V500H0Z" fill="#4dabf7"/><path d="M0 380Q200 340 400 380T800 380V500H0Z" fill="#228be6"/><path d="M0 440Q200 410 400 440T800 440V500H0Z" fill="#1971c2"/><g fill="#e8590c"><path d="M150 300l40-120 40 120z"/><rect x="186" y="170" width="8" height="140" fill="#862e9c"/></g></svg>',
+                );
+            const NOTICES = {
+                summer: {
+                    code: "YAZ40",
+                    tr: ["%40'a varan indirim", "Yaz koleksiyonu geldi", "Keten, hasır, ipek — yeni sezonun hepsi burada.", "Koleksiyonu gör"],
+                    en: ["Up to 40% off", "The summer collection is here", "Linen, straw, silk — the whole new season.", "Shop the collection"],
+                },
+                trust: {
+                    tr: [null, "Güvenle alışveriş", "Kargo bedava, 14 gün içinde koşulsuz iade, 256-bit SSL ile korunan ödeme.", "Ödemeye dön"],
+                    en: [null, "Shop with peace of mind", "Free shipping, returns within 14 days, payment protected with 256-bit SSL.", "Back to payment"],
+                },
+                shipping: {
+                    tr: ["1.000 TL üzeri", "Kargo bizden", "Sepetine birkaç ürün daha ekle, kargo ücretsiz olsun.", "Alışverişe devam et"],
+                    en: ["Over ₺1,000", "Shipping is on us", "Add a few more things and shipping is free.", "Keep shopping"],
+                },
+                ad: {
+                    code: "REKLAM15",
+                    tr: ["%15 indirim", "Reklamdan gelene özel", "İlk siparişinde bu kodu kullan.", "Ürünlere bak"],
+                    en: ["15% off", "For our ad's visitors", "Use this code on your first order.", "See the products"],
+                },
+            };
+            const WIPE = ["Görmek için sil", "Wipe to see"];
+            function showNotice(kind, extra = {}) {
+                const n = NOTICES[kind];
+                const [offer, title, text, action] = n[s.lang];
+                const withCode = s.nWith === "code" && n.code;
+                openNotice({
+                    layout: s.nLayout,
+                    image: s.nImage === "none" ? undefined : BANNER,
+                    wipe: s.nImage === "fog" ? WIPE[s.lang === "tr" ? 0 : 1] : undefined,
+                    offer: offer ?? undefined,
+                    title,
+                    text,
+                    code: withCode ? n.code : undefined,
+                    action: withCode ? undefined : { label: action, href: "#" + kind },
+                    labels: TEXT[s.lang].labels,
+                    ...extra,
+                });
+            }
+
+            // The top bar: free shipping, a code, easy returns — a clock to tonight.
+            const BAR = {
+                tr: [{ text: "1.000 TL üzeri kargo bedava", href: "#shipping" }, { text: "İlk siparişine %10:", code: "MERHABA10" }, "14 gün içinde kolay iade"],
+                en: [{ text: "Free shipping over ₺1,000", href: "#shipping" }, { text: "10% off your first order:", code: "HELLO10" }, "Easy returns within 14 days"],
+            };
+            let bar = null;
+            function topBar() {
+                const m = BAR[s.lang];
+                const tonight = new Date();
+                tonight.setHours(23, 59, 59, 999);
+                bar = showBar({
+                    id: "example-bar",
+                    sticky: s.rPlace === "sticky",
+                    messages: s.rMessages === "three" ? m : [m[0]],
+                    until: s.rClock === "tonight" ? tonight : undefined,
+                    labels: TEXT[s.lang].labels,
+                });
+            }
+            document.querySelector("[data-show-bar]").addEventListener("click", topBar);
+            document.querySelector("[data-remove-bar]").addEventListener("click", () => bar?.remove());
+            document.querySelectorAll('[data-set="rPlace"], [data-set="rMessages"], [data-set="rClock"], [data-set="lang"]').forEach((group) =>
+                group.addEventListener("click", () => {
+                    if (bar?.element.isConnected) topBar();
+                }),
+            );
+
+            // The app: a QR on a computer, the store's button on a phone.
+            const APP = {
+                tr: ["100 TL indirim", "Uygulamadaki ilk siparişine", "Uygulamayı indir, bu kodu ilk siparişinde kullan."],
+                en: ["₺100 off", "Your first order in the app", "Get the app and use this code on your first order."],
+            };
+            function showApp() {
+                const [offer, title, text] = APP[s.lang];
+                openApp({
+                    layout: s.aLayout,
+                    device: s.aDevice === "auto" ? undefined : s.aDevice,
+                    offer,
+                    title,
+                    text,
+                    url: "https://example.com/app",
+                    ios: "https://apps.apple.com/",
+                    android: "https://play.google.com/store/apps",
+                    code: "APP100",
+                    labels: TEXT[s.lang].labels,
+                });
+            }
+
+            // The tab's title while the visitor is elsewhere.
+            const AWAY = {
+                tr: ["🛍️ Sepetin seni bekliyor", "%10 indirim seni bekliyor"],
+                en: ["🛍️ Your cart is waiting", "10% off inside"],
+            };
+            const GIFT_ICON = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">🎁</text></svg>');
+            let away = null;
+            const awayStatus = document.querySelector("[data-away-status]");
+            function awayOn() {
+                away?.remove();
+                const words = AWAY[s.lang];
+                away = showAwayTitle({ messages: s.wWords === "two" ? words : words[0], icon: s.wIcon === "gift" ? GIFT_ICON : undefined });
+                awayStatus.textContent = "On — go to another tab and look at this one's title.";
+            }
+            document.querySelector("[data-away-on]").addEventListener("click", awayOn);
+            document.querySelector("[data-away-off]").addEventListener("click", () => {
+                away?.remove();
+                away = null;
+                awayStatus.textContent = "Off.";
+            });
+            document.querySelectorAll('[data-set="wWords"], [data-set="wIcon"], [data-set="lang"]').forEach((group) =>
+                group.addEventListener("click", () => {
+                    if (away) awayOn();
+                }),
+            );
+
+            // How often: the rules as set, and what is kept so far.
+            const LIMIT = "example-limit";
+            const limitStatus = document.querySelector("[data-limit-status]");
+            const rules = () => ({ perVisit: Number(s.fVisit), daysAfterClose: Number(s.fClose), afterOrder: s.fOrder === "still" });
+            function ago(at) {
+                const m = Math.round((Date.now() - at) / 60000);
+                return m < 1 ? "just now" : m < 60 ? `${m} min ago` : `${Math.round(m / 60)} h ago`;
+            }
+            function paintLimit(why = "") {
+                const seen = getPromoSeen(LIMIT);
+                limitStatus.textContent =
+                    (why ? why + " " : "") +
+                    `Shown ${seen.shown}× in this visit · closed: ${seen.closed ? ago(seen.closed) : "never"} · ordered: ${seen.ordered ? "yes" : "no"}.`;
+            }
+            document.querySelector("[data-limit-try]").addEventListener("click", () => {
+                const r = rules();
+                if (shouldShowPromo(LIMIT, r)) {
+                    showNotice("summer", {
+                        id: LIMIT,
+                        title: s.lang === "tr" ? "Kurallar izin verdi" : "The rules let it show",
+                        text: s.lang === "tr" ? "Kapat ve yeniden dene: ayarlara göre açılır ya da açılmaz." : "Close it and try again: it opens, or not, as set.",
+                        onClose: () => paintLimit(),
+                    });
+                    paintLimit();
+                    return;
+                }
+                const seen = getPromoSeen(LIMIT);
+                const why =
+                    seen.ordered && !r.afterOrder
+                        ? "Not shown: the visitor ordered."
+                        : r.perVisit && seen.shown >= r.perVisit
+                          ? `Not shown: ${r.perVisit === 1 ? "once" : "twice"} in a visit is the limit.`
+                          : `Not shown: closed, it waits ${r.daysAfterClose === 1 ? "a day" : "a week"}.`;
+                paintLimit(why);
+            });
+            document.querySelector("[data-limit-order]").addEventListener("click", () => {
+                promoOrdered();
+                paintLimit("An order is placed.");
+            });
+            // After Start over has forgotten it all.
+            document.querySelectorAll("[data-forget]").forEach((b) => b.addEventListener("click", () => setTimeout(() => paintLimit())));
+            paintLimit();
 
             // --- The table. ---
             const tbody = document.querySelector("[data-scenarios]");
@@ -1183,6 +1928,7 @@ cart.on("change", () => goal.update(cart.total));</code></pre>
             paintTable();
             if (s.gPlace === "cart") cartGoal();
             else paintCart();
+            if (s.dPlace === "inline") countdown();
         </script>
         <script>
             // The colour-scheme switch: one choice for every example, kept in this

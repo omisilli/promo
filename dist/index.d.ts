@@ -1,4 +1,4 @@
-export declare const VERSION = "0.6.0";
+export declare const VERSION = "0.7.0";
 export type PromoField = {
     /** The key in the values `spin` and `submit` receive. */
     name: string;
@@ -28,7 +28,7 @@ export type WheelSegment = {
     ink?: string;
 };
 export type PromoResult = {
-    /** The wheel's segment to land on; the other formats need none. */
+    /** The wheel's segment to land on; elsewhere, an id the site wants back. */
     segment?: string;
     title: string;
     text?: string;
@@ -39,6 +39,14 @@ export type PromoResult = {
      * alike for a win. By default the title.
      */
     reveal?: string | string[];
+    /**
+     * A scratch card's prize, won but not given yet: the form asks for the
+     * details after the foil, and `claim` sends the code. By default a code
+     * is a win.
+     */
+    win?: boolean;
+    /** Gift boxes: the box picked, counted from 0. */
+    picked?: number;
 };
 export type PromoValues = Record<string, string | boolean>;
 declare const LABELS: {
@@ -47,10 +55,21 @@ declare const LABELS: {
     spinning: string;
     claim: string;
     claiming: string;
-    start: string;
-    starting: string;
+    retry: string;
+    pick: string;
     scratch: string;
     revealAll: string;
+    add: string;
+    added: string;
+    days: string;
+    hours: string;
+    minutes: string;
+    seconds: string;
+    announcement: string;
+    previous: string;
+    next: string;
+    scan: string;
+    getApp: string;
     goalLeft: string;
     goalDone: string;
     email: string;
@@ -106,8 +125,17 @@ export type SignupOptions = PromoOptions & {
     decline?: string;
 };
 export type ScratchOptions = PromoOptions & {
-    /** Asks the site what is under the foil — the values of the form in. */
-    scratch: (values: PromoValues) => PromoResult | Promise<PromoResult>;
+    /**
+     * Asks the site what is under the foil, as the card opens. With a form,
+     * a win comes as `{ win: true }` without its code — the words above the
+     * form; without one, with its code.
+     */
+    scratch: () => PromoResult | Promise<PromoResult>;
+    /**
+     * With a form: once the foil is off and it is a win, the form's values
+     * in, the code out. Without it the prize from `scratch` is the result.
+     */
+    claim?: (values: PromoValues, prize: PromoResult) => PromoResult | Promise<PromoResult>;
     /** "modal": in the middle · "sheet": from the bottom. On a narrow screen a sheet. */
     layout?: "modal" | "sheet";
     /** One card, or tiles to match — three alike win. Default 1. */
@@ -195,6 +223,181 @@ export type GoalHandle = {
     update: (total: number) => void;
     remove: () => void;
 };
+export type GiftOptions = PromoOptions & {
+    /**
+     * Asks the site what is in the boxes, as they show: `reveal` the chosen
+     * one's prize first, then the others'. With a form, a win comes as
+     * `{ win: true }` without its code.
+     */
+    open: () => PromoResult | Promise<PromoResult>;
+    /** With a form: a win's code, once the form is sent. */
+    claim?: (values: PromoValues, prize: PromoResult) => PromoResult | Promise<PromoResult>;
+    /** "modal": in the middle · "sheet": from the bottom. On a narrow screen a sheet. */
+    layout?: "modal" | "sheet";
+    /** How many boxes. Default 3. */
+    boxes?: number;
+};
+export type NoticeOptions = {
+    title: string;
+    text?: string;
+    /** Large, above the title: "Free shipping". */
+    offer?: string;
+    /** A picture across the top. */
+    image?: string;
+    imageAlt?: string;
+    /** Fog over the picture, to wipe off with a finger: these words on it. */
+    wipe?: string;
+    /** A code for everyone, to copy. */
+    code?: string;
+    /** The main button: a link, or a click of your own. None: "Continue shopping". */
+    action?: {
+        label: string;
+        href?: string;
+        onClick?: () => void;
+    };
+    /** "modal": in the middle · "sheet": from the bottom. On a narrow screen a sheet. */
+    layout?: "modal" | "sheet";
+    /** For the frequency rules: its showings and closes are kept under it. */
+    id?: string;
+    labels?: Partial<Labels>;
+    onClose?: () => void;
+};
+export type BarMessage = {
+    text: string;
+    /** The words as a link. */
+    href?: string;
+    /** A code for everyone, to copy, after the words. */
+    code?: string;
+};
+export type BarOptions = {
+    /** One, or a few in turn. */
+    messages: (string | BarMessage)[];
+    /** Seconds each stays, when there are a few. Default 4. */
+    every?: number;
+    /** A clock after the words: the same end for everyone… */
+    until?: Date | string | number;
+    /** …or minutes for each visitor, kept under the `id`. */
+    minutes?: number;
+    /** Where: the start of this element. Default the top of <body>, in the page's flow. */
+    target?: Element;
+    /** Stays at the top as the page scrolls. */
+    sticky?: boolean;
+    /** A × to take it away. Default true. */
+    closable?: boolean;
+    id?: string;
+    labels?: Partial<Labels>;
+};
+export type AppOptions = {
+    title: string;
+    text?: string;
+    /** Large, above the title: "10% off in the app". */
+    offer?: string;
+    /** The app's link — one that sends each phone to its store. In the QR on a computer. */
+    url: string;
+    /** Each store's own link, for the button on a phone. */
+    ios?: string;
+    android?: string;
+    /** A code for the app's first order, to copy. */
+    code?: string;
+    /** "modal": in the middle · "sheet": from the bottom. On a narrow screen a sheet. */
+    layout?: "modal" | "sheet";
+    /** Who is looking; by default read from the browser. */
+    device?: "ios" | "android" | "computer";
+    /** For the frequency rules: its showings and closes are kept under it. */
+    id?: string;
+    labels?: Partial<Labels>;
+    onClose?: () => void;
+};
+export type AwayOptions = {
+    /** What the tab says while the visitor is elsewhere — one, or a few in turn. */
+    messages: string | string[];
+    /** Seconds between the words and the page's own title. Default 2. */
+    every?: number;
+    /** An icon for the tab meanwhile. */
+    icon?: string;
+};
+export type LimitRules = {
+    /** How many times in a visit. Default 1; 0 for no limit. */
+    perVisit?: number;
+    /** Days to wait after the visitor closed it. Default 7; 0 to show again. */
+    daysAfterClose?: number;
+    /** Shows after an order too. Default false: never again once they ordered. */
+    afterOrder?: boolean;
+    /** Shows when the visitor already has its code. Default false. */
+    afterResult?: boolean;
+};
+export type PickProduct = {
+    name: string;
+    /** As the store shows it: "₺1,250". */
+    price: string;
+    /** The price before, struck through. */
+    was?: string;
+    image?: string;
+    imageAlt?: string;
+    href?: string;
+    /** A word on the picture: "-20%", "Best seller". */
+    badge?: string;
+};
+export type PicksOptions = {
+    title: string;
+    text?: string;
+    /** A code for everyone, with its words: "10% off — today only". */
+    coupon?: {
+        code: string;
+        text?: string;
+    };
+    products: PickProduct[];
+    /**
+     * "modal": in the middle · "sheet": from the bottom · "page": the whole
+     * screen. On a narrow screen a modal is a sheet; a page stays a page.
+     */
+    layout?: "modal" | "sheet" | "page";
+    /** An "Add to cart" button on each product: the site puts it in the cart. */
+    onAdd?: (product: PickProduct, index: number) => void | Promise<void>;
+    /** A second way out, under "Continue shopping": "Leave anyway". */
+    leave?: {
+        label: string;
+        onClick: () => void;
+    };
+    /** The main button; by default "Continue shopping", which closes it. */
+    button?: string;
+    /** For the frequency rules: its showings and closes are kept under it. */
+    id?: string;
+    labels?: Partial<Labels>;
+    onClose?: () => void;
+};
+export type CountdownOptions = {
+    /** When it ends, the same for everyone: the campaign's last moment. */
+    until?: Date | string | number;
+    /**
+     * Or minutes for each visitor, from the first time it shows. Kept with
+     * the `id`: a reload goes on counting, it does not start again.
+     */
+    minutes?: number;
+    /** "Black Friday ends in". */
+    title?: string;
+    text?: string;
+    /** A code for everyone, to copy. */
+    code?: string;
+    /** A button: a link, or a click of your own. */
+    action?: {
+        label: string;
+        href?: string;
+        onClick?: () => void;
+    };
+    /** Inside this element — a product page, the cart. None: fixed on the page. */
+    target?: Element;
+    /** Without a target: "top" or "bottom" of the page. Default "top". */
+    place?: "top" | "bottom";
+    /** Without a target, a × to take it away. Default true. */
+    closable?: boolean;
+    /** One countdown for each id; with `minutes`, the visitor's end is kept under it. */
+    id?: string;
+    /** At the end: these words in place of the clock. None: it goes. */
+    ended?: string;
+    onEnd?: () => void;
+    labels?: Partial<Labels>;
+};
 export type PromoHandle = {
     dialog: HTMLDialogElement;
     close: () => void;
@@ -203,12 +406,40 @@ export type PromoHandle = {
 export declare function getPromoResult(id: string): PromoResult | null;
 /** Forgets one window's result, or — with no id — every one. */
 export declare function forgetPromo(id?: string): void;
+/**
+ * Whether the thing kept under `id` may show now, by the rules. A window
+ * counts its showings and its closes by itself; the bar, the tab, the
+ * corner card and the countdown count their closes.
+ */
+export declare function shouldShowPromo(id: string, rules?: LimitRules): boolean;
+/** What is kept for `id`: its showings in this visit, when it was last closed, when the visitor ordered. */
+export declare function getPromoSeen(id: string): {
+    shown: number;
+    closed?: number;
+    ordered?: number;
+};
+/** Tells the package the visitor ordered — on the thank-you page. */
+export declare function promoOrdered(): void;
 /** Opens a wheel; a window already open closes first. */
 export declare function openWheel(options: WheelOptions): PromoHandle;
 /** Opens a sign-up form that gives a code; a window already open closes first. */
 export declare function openSignup(options: SignupOptions): PromoHandle;
-/** Opens a scratch card; a window already open closes first. */
+/**
+ * Opens a scratch card; a window already open closes first. The card comes
+ * first: scratched, a win asks for the form's details, then gives the code.
+ */
 export declare function openScratch(options: ScratchOptions): PromoHandle;
+/**
+ * Opens gift boxes; a window already open closes first. A box picked opens
+ * on its prize; a win asks for the form's details, then gives the code.
+ */
+export declare function openGifts(options: GiftOptions): PromoHandle;
+/** Opens an announcement; a window already open closes first. */
+export declare function openNotice(options: NoticeOptions): PromoHandle;
+/** Opens a coupon with products; a window already open closes first. */
+export declare function openPicks(options: PicksOptions): PromoHandle;
+/** Shows a countdown; a second with the same id takes the first one's place. */
+export declare function showCountdown(options: CountdownOptions): TabHandle;
 /** A tab on the edge of the screen that opens something — a window, mostly. */
 export declare function showTab(options: TabOptions): TabHandle;
 /**
@@ -222,4 +453,14 @@ export declare function showCorner(options: CornerOptions): TabHandle;
  * cart changes.
  */
 export declare function showCartGoal(options: GoalOptions): GoalHandle;
+/** Shows a bar at the top of the page; a second with the same id takes the first one's place. */
+export declare function showBar(options: BarOptions): TabHandle;
+/** The modules of a QR code for the text: true is dark. */
+export declare function qrModules(text: string): boolean[][];
+/** Opens the app window; a window already open closes first. */
+export declare function openApp(options: AppOptions): PromoHandle;
+/** Changes the tab's title while the page is hidden; one at a time. */
+export declare function showAwayTitle(options: AwayOptions): {
+    remove: () => void;
+};
 export {};

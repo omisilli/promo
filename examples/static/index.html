@@ -6,7 +6,7 @@
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>promo — example</title>
-        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/promo@0.9.1/index.css" />
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/promo@0.10.0/index.css" />
         <script>
             // Light or dark before the first paint: the switch's choice — one for
             // every example — or the system's.
@@ -52,8 +52,7 @@
                 color: var(--fg);
                 background: var(--bg);
             }
-            code,
-            pre {
+            code {
                 font:
                     0.875em/1.5 ui-monospace,
                     SFMono-Regular,
@@ -160,13 +159,6 @@
             }
             .note {
                 font-size: 0.875rem;
-            }
-            pre {
-                overflow-x: auto;
-                padding: 1.25rem;
-                border-radius: 0.75rem;
-                color: #e4e4e7;
-                background: #18181b;
             }
             /* The scenarios. */
             .table {
@@ -376,17 +368,6 @@
                     Each visitor spins once: the result is kept in this browser, and the wheel opened again shows the
                     same code. Start over forgets it. On a narrow screen every layout opens as a sheet.
                 </p>
-                <pre><code>import { openWheel } from "@plusguard/promo";
-
-openWheel({
-    id: "first-visit",
-    layout: "side",
-    title: "Spin the wheel, win a discount!",
-    segments: [{ id: "p4", label: "4%" }, { id: "tl350", label: "₺350" }, …],
-    fields: [{ name: "name", label: "Full name" }, { name: "phone", label: "Phone", type: "tel" }],
-    consents: [{ name: "kvkk", html: "I have read the &lt;a href=…&gt;privacy notice&lt;/a&gt;.", required: true }],
-    spin: (values) => fetch("/api/wheel", { method: "POST", body: JSON.stringify(values) }).then((r) => r.json()),
-});</code></pre>
             </article>
 
             <article class="card">
@@ -429,18 +410,6 @@ openWheel({
                     optional when asked with the e-mail. On a narrow screen it opens as a sheet, the picture a band
                     across the top.
                 </p>
-                <pre><code>import { openSignup } from "@plusguard/promo";
-
-openSignup({
-    id: "first-order",
-    offer: "10% off",
-    title: "On your first order",
-    image: "/promo/gift.jpg",
-    fields: [{ name: "email", label: "E-mail", type: "email" }],
-    consents: [{ name: "kvkk", html: "I have read the &lt;a href=…&gt;privacy notice&lt;/a&gt;.", required: true }],
-    decline: "No thanks, I don't want a discount",
-    submit: (values) => fetch("/api/signup", { method: "POST", body: JSON.stringify(values) }).then((r) => r.json()),
-});</code></pre>
             </article>
 
             <article class="card">
@@ -485,18 +454,6 @@ openSignup({
                     form, it opens again scratched, the form waiting. After an order the store knows the visitor: no
                     form there.
                 </p>
-                <pre><code>import { openScratch } from "@plusguard/promo";
-
-openScratch({
-    id: "black-friday",
-    tiles: 3,
-    title: "Three of a kind and the discount is yours",
-    fields: [{ name: "email", label: "E-mail", type: "email" }],
-    // under the foil: { title, text, win: true, reveal: ["10%", "10%", "10%"] } — no code yet
-    scratch: () => fetch("/api/scratch", { method: "POST" }).then((r) => r.json()),
-    // a win, the form sent: { title, text, code }
-    claim: (values) => fetch("/api/scratch/claim", { method: "POST", body: JSON.stringify(values) }).then((r) => r.json()),
-});</code></pre>
             </article>
 
             <article class="card">
@@ -539,14 +496,6 @@ openScratch({
                     Pressed, the tab opens its window and goes; its × takes it away. One tab at a time here — a new
                     one takes the old one's place.
                 </p>
-                <pre><code>import { openSignup, showTab } from "@plusguard/promo";
-
-openSignup({
-    // …
-    onClose: (result) => {
-        if (!result) showTab({ id: "offer", label: "10% off", onOpen: () => openSignup(/* … */) });
-    },
-});</code></pre>
             </article>
 
             <article class="card">
@@ -589,16 +538,6 @@ openSignup({
                     Folded, the card waits as a side tab on its edge; pressed, it comes back. A narrow screen puts
                     it across the bottom.
                 </p>
-                <pre><code>import { showCorner } from "@plusguard/promo";
-
-showCorner({
-    id: "welcome",
-    badge: "Welcome back",
-    title: "Your picks are waiting",
-    text: "This code makes shipping free today.",
-    code: "WELCOME",
-    tab: "Free shipping", // closed, it folds into a side tab
-});</code></pre>
             </article>
 
             <article class="card">
@@ -616,6 +555,7 @@ showCorner({
                             <button type="button" data-value="cart">In the cart</button>
                             <button type="button" data-value="top">Top of the page</button>
                             <button type="button" data-value="bottom">Bottom of the page</button>
+                            <button type="button" data-value="bar">In the top bar</button>
                         </div>
                     </div>
                     <div class="setting">
@@ -640,21 +580,10 @@ showCorner({
                 </div>
                 <p class="note">
                     Free shipping at 1,000; with tiers, 5% off at 2,000 and 10% at 3,000. Across the page, the bar has
-                    a × to take it away.
+                    a × to take it away. In the top bar it is one of its messages, a thin line filling under it, and no clock beside it — the
+                    "this much more" nudge: an empty cart reads where free shipping starts, and as the cart changes the
+                    bar turns to it.
                 </p>
-                <pre><code>import { showCartGoal } from "@plusguard/promo";
-
-const goal = showCartGoal({
-    total: cart.total,
-    currency: "TRY",
-    steps: [
-        { at: 1000, label: "free shipping" },
-        { at: 2000, label: "5% off" },
-    ],
-    target: document.querySelector(".cart-drawer"), // none: across the top
-});
-
-cart.on("change", () => goal.update(cart.total));</code></pre>
             </article>
 
             <article class="card">
@@ -698,16 +627,6 @@ cart.on("change", () => goal.update(cart.total));</code></pre>
                     it fills the cart of the goal bar above. Best sellers leave by "Leave anyway"; on a narrow screen a
                     modal opens as a sheet, the products a row to swipe.
                 </p>
-                <pre><code>import { openPicks } from "@plusguard/promo";
-
-openPicks({
-    layout: "page",
-    title: "Before you go, take a look",
-    coupon: { code: "STAY10", text: "10% off — today only" },
-    products: bestSellers.map((p) => ({ name: p.name, price: p.price, image: p.image, href: p.url })),
-    onAdd: (product, i) => cart.add(bestSellers[i].id),
-    leave: { label: "Leave anyway", onClick: () => history.back() },
-});</code></pre>
             </article>
 
             <article class="card">
@@ -754,15 +673,6 @@ openPicks({
                     gives way to "The sale is over" — or goes. A timer that starts again on every visit is one
                     customers see through.
                 </p>
-                <pre><code>import { showCountdown } from "@plusguard/promo";
-
-showCountdown({
-    until: "2026-11-30T23:59:59+03:00", // or minutes: 15, for each visitor
-    title: "Black Friday ends in",
-    code: "BF20",
-    place: "top",
-    ended: "Black Friday is over",
-});</code></pre>
             </article>
 
 
@@ -806,17 +716,6 @@ showCountdown({
                     One pick a visitor, kept like the others: opened again, the boxes are as they were left. The boxes
                     take the accent colour; a narrow screen gets a sheet.
                 </p>
-                <pre><code>import { openGifts } from "@plusguard/promo";
-
-openGifts({
-    id: "new-year",
-    boxes: 3,
-    title: "Pick a box",
-    fields: [{ name: "email", label: "E-mail", type: "email" }],
-    // { title, text, win: true, reveal: ["10%", "Free shipping", "₺150"] } — the chosen box first
-    open: () => fetch("/api/gifts", { method: "POST" }).then((r) => r.json()),
-    claim: (values) => fetch("/api/gifts/claim", { method: "POST", body: JSON.stringify(values) }).then((r) => r.json()),
-});</code></pre>
             </article>
 
             <article class="card">
@@ -860,17 +759,6 @@ openGifts({
                     The first turn never pairs; the other campaigns show once each, so no other pair can be made. One
                     game a visitor: opened again, the pair found is face up. Cards not turned stay face down.
                 </p>
-                <pre><code>import { openMemory } from "@plusguard/promo";
-
-openMemory({
-    id: "new-year",
-    pairs: 3,
-    title: "Find a pair",
-    fields: [{ name: "email", label: "E-mail", type: "email" }],
-    // { title, text, win: true, reveal: ["10%", "Free shipping", "₺150"] } — the prize first
-    open: () => fetch("/api/memory", { method: "POST" }).then((r) => r.json()),
-    claim: (values) => fetch("/api/memory/claim", { method: "POST", body: JSON.stringify(values) }).then((r) => r.json()),
-});</code></pre>
             </article>
 
             <article class="card">
@@ -927,17 +815,6 @@ openMemory({
                     a band crops it to 16:10. Half wiped, the fog goes by itself; it only hides the picture, so the words and the code are there
                     for everyone from the start. A link button leaves the window open behind it, for the way back.
                 </p>
-                <pre><code>import { openNotice } from "@plusguard/promo";
-
-openNotice({
-    image: "/promo/summer.jpg",
-    imageRatio: "auto", // its own shape; or "4 / 5" — default a 16:10 band
-    wipe: "Wipe to see", // the picture fogged
-    offer: "Up to 40% off",
-    title: "The summer collection is here",
-    code: "SUMMER",
-    action: { label: "Shop the collection", href: "/summer" },
-});</code></pre>
             </article>
 
             <article class="card">
@@ -962,6 +839,7 @@ openNotice({
                         <div class="choice" role="group" aria-label="Messages" data-set="rMessages">
                             <button type="button" data-value="one">One</button>
                             <button type="button" data-value="three">Three in turn</button>
+                            <button type="button" data-value="goal">With the cart goal</button>
                         </div>
                     </div>
                     <div class="setting">
@@ -978,20 +856,10 @@ openNotice({
                 </div>
                 <p class="note">
                     The messages turn every four seconds and wait while the pointer or the focus is on the bar; the
-                    arrows step through them. On a narrow screen the arrows give way to the words.
+                    arrows step through them. On a narrow screen the arrows give way to the words. With the cart goal,
+                    one of them is the way to free shipping, a thin line filling under it — here a sample cart of 550;
+                    the cart goal bar below shows it at work, in the top bar.
                 </p>
-                <pre><code>import { showBar } from "@plusguard/promo";
-
-showBar({
-    id: "top-bar",
-    place: "fixed",
-    until: "2026-11-30T23:59:59+03:00",
-    messages: [
-        { text: "Free shipping over ₺1,000", href: "/shipping" },
-        { text: "10% off your first order:", code: "HELLO10" },
-        "Easy returns within 14 days",
-    ],
-});</code></pre>
             </article>
 
             <article class="card">
@@ -1026,16 +894,6 @@ showBar({
                     The QR holds one link that sends each phone to its store; the store buttons under it are plain
                     words, no official badges. The QR stays dark on light in a dark page too — phones read it best so.
                 </p>
-                <pre><code>import { openApp } from "@plusguard/promo";
-
-openApp({
-    offer: "₺100 off",
-    title: "Your first order in the app",
-    url: "https://example.com/app", // sends each phone to its store
-    ios: "https://apps.apple.com/…",
-    android: "https://play.google.com/store/apps/details?id=…",
-    code: "APP100",
-});</code></pre>
             </article>
 
             <section>
@@ -1070,16 +928,6 @@ openApp({
                 </div>
                 <p class="note" data-trigger-status>Not set.</p>
                 <p class="note" data-visitor></p>
-                <pre><code>import { whenExitIntent, whenBackButton, getPromoVisitor, shouldShowPromo, openSignup, openPicks } from "@plusguard/promo";
-
-const visitor = getPromoVisitor(); // { visits, pages, source, device, … }
-
-if (visitor.visits === 1 &amp;&amp; shouldShowPromo("exit")) {
-    whenExitIntent(() => openSignup({ id: "exit", /* … */ }));
-}
-if (visitor.source === "instagram") {
-    whenBackButton(() => openPicks({ leave: { label: "Leave anyway", onClick: () => history.back() } /* … */ }));
-}</code></pre>
             </article>
 
             <article class="card">
@@ -1111,12 +959,6 @@ if (visitor.source === "instagram") {
                     <button type="button" class="button secondary" data-away-off>Turn it off</button>
                 </div>
                 <p class="note" data-away-status>Off.</p>
-                <pre><code>import { showAwayTitle } from "@plusguard/promo";
-
-// When the cart has something in it:
-const away = showAwayTitle({ messages: ["🛍️ Your cart is waiting", "10% off inside"], icon: "/gift.png" });
-
-// Emptied: away.remove();</code></pre>
             </article>
 
             <article class="card">
@@ -1159,14 +1001,6 @@ const away = showAwayTitle({ messages: ["🛍️ Your cart is waiting", "10% off
                     <button type="button" class="button secondary" data-forget>Start over</button>
                 </div>
                 <p class="note" data-limit-status></p>
-                <pre><code>import { shouldShowPromo, openSignup, promoOrdered } from "@plusguard/promo";
-
-if (shouldShowPromo("first-order", { perVisit: 1, daysAfterClose: 7, afterOrder: false })) {
-    openSignup({ id: "first-order", /* … */ });
-}
-
-// On the thank-you page:
-promoOrdered();</code></pre>
             </article>
 
             <section>
@@ -1192,7 +1026,7 @@ promoOrdered();</code></pre>
         </main>
 
         <script type="module">
-            import { openWheel, openSignup, openScratch, openGifts, openMemory, openNotice, openPicks, openApp, showTab, showCorner, showCartGoal, showCountdown, showBar, showAwayTitle, shouldShowPromo, getPromoSeen, promoOrdered, forgetPromo, whenExitIntent, whenIdle, whenScrolled, whenTimeOnPage, whenBackButton, getPromoVisitor } from "https://cdn.jsdelivr.net/npm/@plusguard/promo@0.9.1/dist/index.js";
+            import { openWheel, openSignup, openScratch, openGifts, openMemory, openNotice, openPicks, openApp, showTab, showCorner, showCartGoal, showCountdown, showBar, showAwayTitle, shouldShowPromo, getPromoSeen, promoOrdered, forgetPromo, whenExitIntent, whenIdle, whenScrolled, whenTimeOnPage, whenBackButton, getPromoVisitor } from "https://cdn.jsdelivr.net/npm/@plusguard/promo@0.10.0/dist/index.js";
 
             // --- What the windows say, in both languages. ---
             const FORMATS = {
@@ -1398,7 +1232,7 @@ promoOrdered();</code></pre>
                     money: (n) => `${n.toLocaleString("tr-TR")} TL`,
                     ready: ["Kodun hazır!", "500 TL ve üzeri alışverişlerde geçerli."],
                     claimText: "Kodunu almak için e-postanı bırak.",
-                    labels: { close: "Kapat", spin: "Çevir", spinning: "Çark dönüyor…", claim: "Kodumu göster", claiming: "Bir saniye…", retry: "Tekrar dene", pick: "Bir kutu seç", pairs: "İki kart çevir, eşini bul", card: "Kart {n}", scratch: "Kazımak için sürükle", revealAll: "Hepsini aç", add: "Sepete ekle", added: "Eklendi", days: "gün", hours: "saat", minutes: "dk", seconds: "sn", announcement: "Duyuru", previous: "Önceki", next: "Sonraki", scan: "Telefonunun kamerasıyla okut", getApp: "Uygulamayı indir", goalLeft: "{goal} için {amount} daha", goalDone: "{goal} senin!", email: "E-posta", copy: "Kopyala", copied: "Kopyalandı", continue: "Alışverişe devam et", error: "Bir sorun oldu, tekrar dener misin?" },
+                    labels: { close: "Kapat", spin: "Çevir", spinning: "Çark dönüyor…", claim: "Kodumu göster", claiming: "Bir saniye…", retry: "Tekrar dene", pick: "Bir kutu seç", pairs: "İki kart çevir, eşini bul", card: "Kart {n}", scratch: "Kazımak için sürükle", revealAll: "Hepsini aç", add: "Sepete ekle", added: "Eklendi", days: "gün", hours: "saat", minutes: "dk", seconds: "sn", announcement: "Duyuru", previous: "Önceki", next: "Sonraki", scan: "Telefonunun kamerasıyla okut", getApp: "Uygulamayı indir", goalLeft: "{goal} için {amount} daha", goalDone: "{goal} senin!", goalStart: "{goal}: {amount} ve üzeri", email: "E-posta", copy: "Kopyala", copied: "Kopyalandı", continue: "Alışverişe devam et", error: "Bir sorun oldu, tekrar dener misin?" },
                 },
                 en: {
                     text: "Today might be your lucky day.",
@@ -1597,6 +1431,8 @@ promoOrdered();</code></pre>
             let total = 0;
             let goal = null;
             function cartGoal(place = s.gPlace, tiers = s.gSteps === "tiers") {
+                // In the top bar: a bar of its own — it brings the goal with it.
+                if (place === "bar" && !building) return topBar(false);
                 const t = TEXT[s.lang];
                 const steps = [{ at: 1000, label: t.goals[0] }];
                 if (tiers) steps.push({ at: 2000, label: t.goals[1] }, { at: 3000, label: t.goals[2] });
@@ -1606,6 +1442,7 @@ promoOrdered();</code></pre>
                     steps,
                     target: place === "cart" ? document.querySelector("[data-cart-goal]") : undefined,
                     place: place === "cart" ? undefined : place,
+                    bar: "example-bar",
                     format: t.money,
                     labels: t.labels,
                 });
@@ -1633,6 +1470,8 @@ promoOrdered();</code></pre>
                 group.addEventListener("click", () => {
                     if (s.gPlace === "cart" || goal?.element.isConnected) cartGoal();
                     else paintCart();
+                    // Out of the top bar: its free shipping message comes back.
+                    if (group.dataset.set === "gPlace" && s.gPlace !== "bar" && bar?.element.isConnected) topBar();
                 }),
             );
 
@@ -1933,19 +1772,33 @@ promoOrdered();</code></pre>
                 en: [{ text: "Free shipping over ₺1,000", href: "#shipping" }, { text: "10% off your first order:", code: "HELLO10" }, "Easy returns within 14 days"],
             };
             let bar = null;
-            function topBar() {
+            let sample = false;
+            let building = false;
+            // From the cart goal bar: no clock — the countdown is a format of its own.
+            function topBar(clock = s.rClock === "tonight") {
                 const m = BAR[s.lang];
+                const t = TEXT[s.lang];
                 const tonight = new Date();
                 tonight.setHours(23, 59, 59, 999);
+                // With the cart goal in it, the goal says the free shipping: the
+                // cart's own when the cart goal bar is set to the top bar; else a
+                // sample — how the goal sits among the messages.
+                const withGoal = s.gPlace === "bar" || s.rMessages === "goal";
+                sample = withGoal && s.gPlace !== "bar";
                 bar = showBar({
                     id: "example-bar",
                     place: s.rPlace,
-                    messages: s.rMessages === "three" ? m : [m[0]],
-                    until: s.rClock === "tonight" ? tonight : undefined,
-                    labels: TEXT[s.lang].labels,
+                    messages: (s.rMessages === "one" ? [m[0]] : m).filter((x) => !withGoal || x !== m[0]),
+                    until: clock ? tonight : undefined,
+                    labels: t.labels,
                 });
+                if (withGoal && !sample) {
+                    building = true;
+                    cartGoal("bar");
+                    building = false;
+                } else if (withGoal) showCartGoal({ id: "example-bar-goal", total: 550, steps: [{ at: 1000, label: t.goals[0] }], place: "bar", bar: "example-bar", format: t.money, labels: t.labels });
             }
-            document.querySelector("[data-show-bar]").addEventListener("click", topBar);
+            document.querySelector("[data-show-bar]").addEventListener("click", () => topBar());
             document.querySelector("[data-remove-bar]").addEventListener("click", () => bar?.remove());
             document.querySelectorAll('[data-set="rPlace"], [data-set="rMessages"], [data-set="rClock"], [data-set="lang"]').forEach((group) =>
                 group.addEventListener("click", () => {

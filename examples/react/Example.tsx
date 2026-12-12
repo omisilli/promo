@@ -60,7 +60,7 @@ type Settings = {
     cCorner: "bottom-left" | "bottom-right";
     cKind: "returning" | "product" | "checkout";
     cAfter: "tab" | "none";
-    gPlace: "cart" | "top" | "bottom";
+    gPlace: "cart" | "top" | "bottom" | "bar";
     gSteps: "one" | "tiers";
     pLayout: "modal" | "sheet" | "page";
     pKind: "back" | "cart" | "added";
@@ -80,7 +80,7 @@ type Settings = {
     nFog: "clear" | "fog";
     nWith: "code" | "action";
     rPlace: "flow" | "sticky" | "fixed";
-    rMessages: "one" | "three";
+    rMessages: "one" | "three" | "goal";
     rClock: "tonight" | "none";
     aLayout: "modal" | "sheet";
     aDevice: "auto" | "computer" | "ios";
@@ -325,7 +325,7 @@ const TEXT = {
         money: (n: number) => `${n.toLocaleString("tr-TR")} TL`,
         ready: ["Kodun hazır!", "500 TL ve üzeri alışverişlerde geçerli."],
         claimText: "Kodunu almak için e-postanı bırak.",
-        labels: { close: "Kapat", spin: "Çevir", spinning: "Çark dönüyor…", claim: "Kodumu göster", claiming: "Bir saniye…", retry: "Tekrar dene", pick: "Bir kutu seç", pairs: "İki kart çevir, eşini bul", card: "Kart {n}", scratch: "Kazımak için sürükle", revealAll: "Hepsini aç", add: "Sepete ekle", added: "Eklendi", days: "gün", hours: "saat", minutes: "dk", seconds: "sn", announcement: "Duyuru", previous: "Önceki", next: "Sonraki", scan: "Telefonunun kamerasıyla okut", getApp: "Uygulamayı indir", goalLeft: "{goal} için {amount} daha", goalDone: "{goal} senin!", email: "E-posta", copy: "Kopyala", copied: "Kopyalandı", continue: "Alışverişe devam et", error: "Bir sorun oldu, tekrar dener misin?" },
+        labels: { close: "Kapat", spin: "Çevir", spinning: "Çark dönüyor…", claim: "Kodumu göster", claiming: "Bir saniye…", retry: "Tekrar dene", pick: "Bir kutu seç", pairs: "İki kart çevir, eşini bul", card: "Kart {n}", scratch: "Kazımak için sürükle", revealAll: "Hepsini aç", add: "Sepete ekle", added: "Eklendi", days: "gün", hours: "saat", minutes: "dk", seconds: "sn", announcement: "Duyuru", previous: "Önceki", next: "Sonraki", scan: "Telefonunun kamerasıyla okut", getApp: "Uygulamayı indir", goalLeft: "{goal} için {amount} daha", goalDone: "{goal} senin!", goalStart: "{goal}: {amount} ve üzeri", email: "E-posta", copy: "Kopyala", copied: "Kopyalandı", continue: "Alışverişe devam et", error: "Bir sorun oldu, tekrar dener misin?" },
     },
     en: {
         text: "Today might be your lucky day.",
@@ -514,6 +514,8 @@ export default function PromoExample() {
     const clock = useRef<TabHandle | null>(null);
     const spot = useRef<HTMLDivElement>(null);
     const bar = useRef<TabHandle | null>(null);
+    const sample = useRef(false);
+    const building = useRef(false);
     const away = useRef<{ remove: () => void } | null>(null);
     const [awayOn, setAwayOn] = useState(false);
     // What the frequency rules said last, and what is kept so far.
@@ -570,6 +572,11 @@ export default function PromoExample() {
         if (s.gPlace === "cart" || goal.current?.element.isConnected) cartGoal();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [s.gPlace, s.gSteps, s.lang]);
+    // Out of the top bar: its free shipping message comes back.
+    useEffect(() => {
+        if (s.gPlace !== "bar" && bar.current?.element.isConnected) topBar();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [s.gPlace]);
     // The cart changed: the bar follows — or comes, when it is not there.
     useEffect(() => {
         if (goal.current?.element.isConnected) goal.current.update(total);
@@ -726,6 +733,8 @@ export default function PromoExample() {
 
     // The cart goal bar: free shipping, or tiers on the way.
     function cartGoal(place = s.gPlace, tiers = s.gSteps === "tiers", now = total) {
+        // In the top bar: a bar of its own — it brings the goal with it.
+        if (place === "bar" && !building.current) return topBar(now, false);
         const t = TEXT[s.lang];
         const steps = [{ at: 1000, label: t.goals[0] }];
         if (tiers) steps.push({ at: 2000, label: t.goals[1] }, { at: 3000, label: t.goals[2] });
@@ -735,6 +744,7 @@ export default function PromoExample() {
             steps,
             target: place === "cart" ? (cart.current ?? undefined) : undefined,
             place: place === "cart" ? undefined : place,
+            bar: "example-bar",
             format: t.money,
             labels: t.labels,
         });
@@ -929,17 +939,29 @@ export default function PromoExample() {
         });
     }
 
-    function topBar() {
+    // From the cart goal bar: no clock — the countdown is a format of its own.
+    function topBar(now = total, clock = s.rClock === "tonight") {
         const m = BAR[s.lang];
+        const t = TEXT[s.lang];
         const tonight = new Date();
         tonight.setHours(23, 59, 59, 999);
+        // With the cart goal in it, the goal says the free shipping: the
+        // cart's own when the cart goal bar is set to the top bar; else a
+        // sample — how the goal sits among the messages.
+        const withGoal = s.gPlace === "bar" || s.rMessages === "goal";
+        sample.current = withGoal && s.gPlace !== "bar";
         bar.current = showBar({
             id: "example-bar",
             place: s.rPlace,
-            messages: s.rMessages === "three" ? m : [m[0]],
-            until: s.rClock === "tonight" ? tonight : undefined,
-            labels: TEXT[s.lang].labels,
+            messages: (s.rMessages === "one" ? [m[0]] : m).filter((x) => !withGoal || x !== m[0]),
+            until: clock ? tonight : undefined,
+            labels: t.labels,
         });
+        if (withGoal && !sample.current) {
+            building.current = true;
+            cartGoal("bar", undefined, now);
+            building.current = false;
+        } else if (withGoal) showCartGoal({ id: "example-bar-goal", total: 550, steps: [{ at: 1000, label: t.goals[0] }], place: "bar", bar: "example-bar", format: t.money, labels: t.labels });
     }
 
     function showApp() {
@@ -1179,7 +1201,7 @@ export default function PromoExample() {
                     <p>What is left to free shipping or the next discount, and a bar filling towards it. One goal or tiers; in the cart drawer, or across the page. The cart changes, the bar follows.</p>
                 </div>
                 <div className="settings">
-                    <Choice label="Yeri · Place" name="gPlace" s={s} set={set} options={[["cart", "In the cart"], ["top", "Top of the page"], ["bottom", "Bottom of the page"]]} />
+                    <Choice label="Yeri · Place" name="gPlace" s={s} set={set} options={[["cart", "In the cart"], ["top", "Top of the page"], ["bottom", "Bottom of the page"], ["bar", "In the top bar"]]} />
                     <Choice label="Hedefler · Goals" name="gSteps" s={s} set={set} options={[["one", "Free shipping"], ["tiers", "Tiers"]]} />
                 </div>
                 <div className="shop">
@@ -1205,7 +1227,10 @@ export default function PromoExample() {
                         </button>
                     </div>
                 </div>
-                <p className="note">Free shipping at 1,000; with tiers, 5% off at 2,000 and 10% at 3,000. Across the page, the bar has a × to take it away.</p>
+                <p className="note">
+                    Free shipping at 1,000; with tiers, 5% off at 2,000 and 10% at 3,000. Across the page, the bar has a × to take it away. In the top bar it is one of its messages, a thin line filling under it, and no clock beside it — the
+                    &ldquo;this much more&rdquo; nudge: an empty cart reads where free shipping starts, and as the cart changes the bar turns to it.
+                </p>
             </article>
 
             <article className="card">
@@ -1335,18 +1360,18 @@ export default function PromoExample() {
                 </div>
                 <div className="settings">
                     <Choice label="Yeri · Place" name="rPlace" s={s} set={set} options={[["flow", "In the flow"], ["sticky", "Stays at the top"], ["fixed", "Fixed over the page"]]} />
-                    <Choice label="Mesajlar · Messages" name="rMessages" s={s} set={set} options={[["one", "One"], ["three", "Three in turn"]]} />
+                    <Choice label="Mesajlar · Messages" name="rMessages" s={s} set={set} options={[["one", "One"], ["three", "Three in turn"], ["goal", "With the cart goal"]]} />
                     <Choice label="Saat · Clock" name="rClock" s={s} set={set} options={[["tonight", "To tonight"], ["none", "None"]]} />
                 </div>
                 <div className="actions">
-                    <button type="button" className="button" onClick={topBar}>
+                    <button type="button" className="button" onClick={() => topBar()}>
                         Show the bar
                     </button>
                     <button type="button" className="button secondary" onClick={() => bar.current?.remove()}>
                         Take it away
                     </button>
                 </div>
-                <p className="note">The messages turn every four seconds and wait while the pointer or the focus is on the bar; the arrows step through them. On a narrow screen the arrows give way to the words.</p>
+                <p className="note">The messages turn every four seconds and wait while the pointer or the focus is on the bar; the arrows step through them. On a narrow screen the arrows give way to the words. With the cart goal, one of them is the way to free shipping, a thin line filling under it — here a sample cart of 550; the cart goal bar below shows it at work, in the top bar.</p>
             </article>
 
             <article className="card">

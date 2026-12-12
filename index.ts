@@ -32,7 +32,7 @@
  * `pg-promo`): opened again, it shows the code it gave, not a second try.
  */
 
-export const VERSION = "0.9.1";
+export const VERSION = "0.10.0";
 
 export type PromoField = {
     /** The key in the values `spin` and `submit` receive. */
@@ -113,6 +113,7 @@ const LABELS = {
     scan: "Scan it with your phone's camera",
     getApp: "Get the app",
     goalLeft: "{amount} more for {goal}",
+    goalStart: "{goal} over {amount}",
     goalDone: "{goal} — it's yours!",
     email: "E-mail",
     copy: "Copy",
@@ -251,13 +252,18 @@ export type GoalOptions = {
     steps: GoalStep[];
     /** Inside this element — a cart drawer, a cart page. None: fixed on the page. */
     target?: Element;
-    /** Without a target: "top" or "bottom" of the page. Default "top". */
-    place?: "top" | "bottom";
+    /**
+     * Without a target: "top" or "bottom" of the page · "bar": one of the
+     * top bar's messages, a thin line filling under it. Default "top".
+     */
+    place?: "top" | "bottom" | "bar";
+    /** With place "bar": the top bar's id. None: the last one shown. No bar: the top of the page. */
+    bar?: string;
     /** An ISO currency for the amounts: "TRY", "EUR". None: plain numbers. */
     currency?: string;
     /** Or your own: (amount) => "₺150". */
     format?: (amount: number) => string;
-    /** Without a target, a × to take it away. Default true. */
+    /** At the top or bottom of the page, a × to take it away. Default true. */
     closable?: boolean;
     /** One bar for each id: a second takes the first one's place. */
     id?: string;
@@ -2070,8 +2076,58 @@ export function showCartGoal(options: GoalOptions): GoalHandle {
             : (n: number) => n.toLocaleString(document.documentElement.lang || undefined));
     goals.get(id)?.();
 
+    // In the top bar: a message of its own, the words and a thin line.
+    const slot = !options.target && options.place === "bar" ? (options.bar ? bars.get(options.bar) : [...bars.values()].pop()) : undefined;
+    if (slot) {
+        const item = el("p", "pg-promo-bar-goal");
+        const words = el("span", "pg-promo-bar-goal-text");
+        const line = el("span", "pg-promo-bar-goal-line");
+        line.setAttribute("role", "progressbar");
+        line.append(el("span", "pg-promo-bar-goal-fill"));
+        item.append(words, line);
+        const place = slot.add(item);
+        let was: number | undefined;
+        let reachedAt: number | undefined;
+        const paint = (total: number) => {
+            const now = steps.filter((step) => total >= step.at).length - 1;
+            const next = steps[now + 1];
+            // An empty cart: the first goal and where it starts.
+            words.replaceChildren(
+                total <= 0 && steps[0]
+                    ? fill(L.goalStart, { amount: money(steps[0].at), goal: steps[0].label })
+                    : next
+                      ? fill(L.goalLeft, { amount: money(Math.max(0, next.at - total)), goal: next.label })
+                      : fill(L.goalDone, { goal: steps[steps.length - 1]?.label ?? "" }),
+            );
+            // The line: the way to the next goal, from the last one reached.
+            const from = steps[now]?.at ?? 0;
+            const part = next ? (total - from) / (next.at - from) : 1;
+            item.style.setProperty("--pg-promo-goal-fill", String(Math.min(1, Math.max(0, part))));
+            line.setAttribute("aria-valuemin", String(from));
+            line.setAttribute("aria-valuemax", String(next?.at ?? max));
+            line.setAttribute("aria-valuenow", String(Math.max(0, total)));
+            line.setAttribute("aria-valuetext", words.textContent ?? "");
+            item.toggleAttribute("data-pg-promo-done", !next);
+            if (reachedAt !== undefined && now > reachedAt) for (let i = reachedAt + 1; i <= now; i++) options.onReach?.(steps[i]);
+            reachedAt = now;
+            // The cart changed: the bar turns to it.
+            if (was !== undefined && total !== was) place.show();
+            was = total;
+        };
+        paint(options.total);
+        let left = false;
+        const drop = () => {
+            if (left) return;
+            left = true;
+            if (goals.get(id) === drop) goals.delete(id);
+            place.drop();
+        };
+        goals.set(id, drop);
+        return { element: item, update: paint, remove: drop };
+    }
+
     const bar = el("div", "pg-promo-goal");
-    bar.setAttribute("data-pg-promo-goal", options.target ? "inline" : options.place ?? "top");
+    bar.setAttribute("data-pg-promo-goal", options.target ? "inline" : options.place === "bottom" ? "bottom" : "top");
     const text = el("p", "pg-promo-goal-text");
     text.setAttribute("role", "status");
     text.setAttribute("aria-live", "polite");
@@ -2143,7 +2199,13 @@ export function showCartGoal(options: GoalOptions): GoalHandle {
 // --- The top bar: a line above the page — free shipping, a code, a few
 // messages in turn, a clock. ---
 
-const bars = new Map<string, () => void>();
+/* An open bar: its remove, and room for a message from outside — the cart
+   goal's. */
+type BarSlot = {
+    remove: () => void;
+    add: (item: HTMLElement) => { show: () => void; drop: () => void };
+};
+const bars = new Map<string, BarSlot>();
 const CLOSE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 const ARROW_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
 
@@ -2151,7 +2213,7 @@ const ARROW_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-
 export function showBar(options: BarOptions): TabHandle {
     const L = { ...LABELS, ...options.labels };
     const id = options.id ?? `bar-${++uid}`;
-    bars.get(id)?.();
+    bars.get(id)?.remove();
 
     const bar = el("div", "pg-promo-bar");
     bar.setAttribute("data-pg-promo-bar", options.place ?? "flow");
@@ -2162,7 +2224,7 @@ export function showBar(options: BarOptions): TabHandle {
     track.setAttribute("aria-live", "polite");
 
     const messages = options.messages.map((m) => (typeof m === "string" ? { text: m } : m));
-    const items = messages.map((m) => {
+    const items: HTMLElement[] = messages.map((m) => {
         const item = el("p", "pg-promo-bar-message");
         if (m.href) {
             const a = el("a", "pg-promo-bar-link", m.text);
@@ -2183,8 +2245,9 @@ export function showBar(options: BarOptions): TabHandle {
     let at = 0;
     let turning = 0;
     let held = false;
-    const many = items.length > 1;
+    const many = () => items.length > 1;
     function show(i: number, back = false) {
+        if (!items.length) return;
         bar.setAttribute("data-pg-promo-from", back ? "start" : "end");
         at = mod(i, items.length);
         items.forEach((item, k) => {
@@ -2201,14 +2264,17 @@ export function showBar(options: BarOptions): TabHandle {
     // The next one after a while — not while the visitor reads or uses it.
     function turn() {
         clearTimeout(turning);
-        if (many && !held && !gone) turning = window.setTimeout(() => show(at + 1), (options.every ?? 4) * 1000);
+        if (many() && !held && !gone) turning = window.setTimeout(() => show(at + 1), (options.every ?? 4) * 1000);
     }
     const hold = (on: boolean) => {
         held = on;
         turn();
     };
 
-    if (many) {
+    // The arrows, once there are a few — a message added later brings them.
+    let arrows: HTMLElement[] = [];
+    function steppers() {
+        if (arrows.length) return;
         const prev = el("button", "pg-promo-bar-step");
         prev.type = "button";
         prev.setAttribute("aria-label", L.previous);
@@ -2220,12 +2286,16 @@ export function showBar(options: BarOptions): TabHandle {
         next.setAttribute("data-pg-promo-next", "");
         next.innerHTML = ARROW_ICON;
         next.addEventListener("click", () => show(at + 1));
-        inner.append(prev, track, next);
-        bar.addEventListener("pointerenter", () => hold(true));
-        bar.addEventListener("pointerleave", () => hold(bar.contains(document.activeElement)));
-        bar.addEventListener("focusin", () => hold(true));
-        bar.addEventListener("focusout", (e) => hold(bar.contains(e.relatedTarget as Node)));
-    } else inner.append(track);
+        track.before(prev);
+        track.after(next);
+        arrows = [prev, next];
+    }
+    inner.append(track);
+    if (many()) steppers();
+    bar.addEventListener("pointerenter", () => hold(true));
+    bar.addEventListener("pointerleave", () => hold(bar.contains(document.activeElement)));
+    bar.addEventListener("focusin", () => hold(true));
+    bar.addEventListener("focusout", (e) => hold(bar.contains(e.relatedTarget as Node)));
 
     // The clock: "1 days 02:14:33", or less once under a day.
     let ticking = 0;
@@ -2265,7 +2335,7 @@ export function showBar(options: BarOptions): TabHandle {
         gone = true;
         clearTimeout(turning);
         clearTimeout(ticking);
-        if (bars.get(id) === remove) bars.delete(id);
+        if (bars.get(id)?.remove === remove) bars.delete(id);
         bar.setAttribute("data-pg-promo-leaving", "");
         setTimeout(() => bar.remove(), reduced() ? 0 : 350);
     }
@@ -2281,9 +2351,35 @@ export function showBar(options: BarOptions): TabHandle {
         bar.append(close);
     }
 
+    // A message from outside goes first, and shows.
+    function add(item: HTMLElement) {
+        item.classList.add("pg-promo-bar-message");
+        track.prepend(item);
+        items.unshift(item);
+        if (many()) steppers();
+        show(0);
+        return {
+            show: () => {
+                const i = items.indexOf(item);
+                if (i >= 0 && i !== at && !gone) show(i);
+            },
+            drop: () => {
+                const i = items.indexOf(item);
+                if (i < 0) return;
+                items.splice(i, 1);
+                item.remove();
+                if (!many()) {
+                    arrows.forEach((a) => a.remove());
+                    arrows = [];
+                }
+                if (!gone) show(Math.min(at, items.length - 1));
+            },
+        };
+    }
+
     show(0);
     (options.target ?? document.body).prepend(bar);
-    bars.set(id, remove);
+    bars.set(id, { remove, add });
     return { element: bar, remove };
 }
 

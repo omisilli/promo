@@ -48,9 +48,9 @@ openWheel({
 ### Without a build step
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/promo@0.9.1/index.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/promo@0.10.0/index.css" />
 <script type="module">
-    import { openWheel, openSignup, openScratch, openPicks, showTab, showCorner, showCartGoal, showCountdown } from "https://cdn.jsdelivr.net/npm/@plusguard/promo@0.9.1/dist/index.js";
+    import { openWheel, openSignup, openScratch, openPicks, showTab, showCorner, showCartGoal, showCountdown } from "https://cdn.jsdelivr.net/npm/@plusguard/promo@0.10.0/dist/index.js";
     openWheel({ /* … */ });
 </script>
 ```
@@ -428,8 +428,9 @@ id shows then — the card, or the tab it folded into.
 ## The cart goal bar
 
 What is left to free shipping or the next discount, and a bar filling
-towards it — one goal, or tiers marked on the way. In the cart drawer, or
-across the top or the bottom of the page.
+towards it — one goal, or tiers marked on the way. In the cart drawer,
+across the top or the bottom of the page, or as one of the top bar's
+messages — the "this much more" nudge.
 
 ```ts
 import { showCartGoal } from "@plusguard/promo";
@@ -460,6 +461,29 @@ cart.on("change", () => goal.update(cart.total));
 - **Where:** inside `target` it sits in the page's flow; without one it is
   fixed across the `top` or the `bottom`, with a × (`closable: false` to
   keep it).
+- **In the top bar:** `place: "bar"` — one of the bar's messages, a thin
+  line under the words filling towards the next goal. An empty cart reads
+  where the first goal starts ("free shipping over ₺1,000", `goalStart`);
+  then what is left, then that it is theirs. As the cart changes, the bar
+  turns to it, whichever message it was on. Show the bar first: `bar` is
+  its id, none the last one shown; with no bar open it goes across the
+  top. A bar shown again with the same id leaves it out — show the goal
+  again after it. Let the goal say the free shipping: leave that message
+  out of the bar's own.
+
+```ts
+showBar({ id: "top", messages: [{ text: "10% off your first order:", code: "HELLO10" }, "Easy returns within 14 days"] });
+
+const goal = showCartGoal({
+    total: cart.total,
+    currency: "TRY",
+    steps: [{ at: 1000, label: "free shipping" }],
+    place: "bar",
+    bar: "top",
+});
+
+cart.on("change", () => goal.update(cart.total));
+```
 - The goals are the site's own — the same ones its checkout applies.
 
 | Option | | Default |
@@ -467,13 +491,14 @@ cart.on("change", () => goal.update(cart.total));
 | `total` | the cart total now | — |
 | `steps` | `{ at, label }` — one goal or tiers, in any order | — |
 | `target` | an element to sit in: a cart drawer, the cart page | none: fixed on the page |
-| `place` | without a target: `"top"`, `"bottom"` | `"top"` |
+| `place` | without a target: `"top"`, `"bottom"`, `"bar"` (in the top bar) | `"top"` |
+| `bar` | with `"bar"`: the top bar's id | the last one shown |
 | `currency` | an ISO code for the amounts, in the page's language | none: plain numbers |
 | `format` | your own: `(amount) => "₺150"` | — |
-| `closable` | without a target, a × | `true` |
+| `closable` | at the top or bottom, a × | `true` |
 | `id` | one bar for each | a new one |
 | `onReach` | a goal crossed as the total grew | — |
-| `labels` | `goalLeft`, `goalDone`, `close` | English |
+| `labels` | `goalLeft`, `goalDone`, `goalStart`, `close` | English |
 
 `showCartGoal` returns `{ element, update, remove }`. The bar is a
 `progressbar`, its words read out as they change.
@@ -676,6 +701,8 @@ showBar({
 | `labels` | `previous`, `next`, `announcement`, `days`, `copy`, `copied`, `close` | English |
 
 `showBar` returns `{ element, remove }`.
+The cart goal can be one of its messages — `showCartGoal({ place: "bar" })`,
+under [the cart goal bar](#the-cart-goal-bar).
 
 ## The app + QR
 
@@ -826,6 +853,7 @@ The words every window uses, in English unless given:
 | `scratch` | on the foil | `Scratch here` |
 | `revealAll` | under the card | `Reveal it all` |
 | `goalLeft`, `goalDone` | the cart goal bar: on the way, and past the last goal | `{amount} more for {goal}`, `{goal} — it's yours!` |
+| `goalStart` | the cart goal in the top bar, an empty cart | `{goal} over {amount}` |
 | `copy`, `copied` | the code's button | `Copy`, `Copied` |
 | `add`, `added` | a product's button in the coupon with products | `Add to cart`, `Added` |
 | `days`, `hours`, `minutes`, `seconds` | under the countdown's numbers | `days`, `hrs`, `min`, `sec` |
@@ -857,6 +885,7 @@ Every window, set on `:root` or `.pg-promo`:
 | `--pg-promo-z` | the side tab, the corner card, the goal bar, the countdown and the top bar above the page | `2147482000` |
 | `--pg-promo-corner-width`, `--pg-promo-corner-inset`, `--pg-promo-corner-radius` | the corner card | `21rem`, `1rem`, `1rem` |
 | `--pg-promo-goal-bar`, `--pg-promo-goal-track`, `--pg-promo-goal-height` | the goal bar: its fill, its track, how thick | `#16a34a`, `#e4e4e7`, `0.5rem` |
+| `--pg-promo-bar-goal-bar`, `--pg-promo-bar-goal-track`, `--pg-promo-bar-goal-height`, `--pg-promo-bar-goal-width` | the cart goal in the top bar: its line's fill, track, thickness, width | `#4ade80`, `rgb(255 255 255 / 0.25)`, `3px`, `28rem` |
 | `--pg-promo-goal-bg`, `--pg-promo-goal-radius`, `--pg-promo-goal-width` | its box; across the page, how wide its words and bar run | `--pg-promo-bg`, `0.75rem`, `34rem` |
 | `--pg-promo-goal-done`, `--pg-promo-goal-ring` | a goal reached; the ring round each dot | `#15803d`, `#fff` |
 | `--pg-promo-countdown-box`, `--pg-promo-countdown-ink` | the countdown's boxes and their digits | `#18181b`, `#fff` |

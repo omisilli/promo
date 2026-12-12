@@ -1,4 +1,4 @@
-export declare const VERSION = "0.9.1";
+export declare const VERSION = "0.10.0";
 export type PromoField = {
     /** The key in the values `spin` and `submit` receive. */
     name: string;
@@ -73,6 +73,7 @@ declare const LABELS: {
     scan: string;
     getApp: string;
     goalLeft: string;
+    goalStart: string;
     goalDone: string;
     email: string;
     copy: string;
@@ -205,13 +206,18 @@ export type GoalOptions = {
     steps: GoalStep[];
     /** Inside this element — a cart drawer, a cart page. None: fixed on the page. */
     target?: Element;
-    /** Without a target: "top" or "bottom" of the page. Default "top". */
-    place?: "top" | "bottom";
+    /**
+     * Without a target: "top" or "bottom" of the page · "bar": one of the
+     * top bar's messages, a thin line filling under it. Default "top".
+     */
+    place?: "top" | "bottom" | "bar";
+    /** With place "bar": the top bar's id. None: the last one shown. No bar: the top of the page. */
+    bar?: string;
     /** An ISO currency for the amounts: "TRY", "EUR". None: plain numbers. */
     currency?: string;
     /** Or your own: (amount) => "₺150". */
     format?: (amount: number) => string;
-    /** Without a target, a × to take it away. Default true. */
+    /** At the top or bottom of the page, a × to take it away. Default true. */
     closable?: boolean;
     /** One bar for each id: a second takes the first one's place. */
     id?: string;

@@ -103,6 +103,9 @@
                 border-radius: 999px;
                 background: var(--surface);
             }
+            .scheme {
+                justify-self: start;
+            }
             .scheme button,
             .choice button {
                 padding: 0.3rem 0.9rem;
@@ -1745,7 +1748,21 @@
             };
             const WIPE = ["Görmek için sil", "Wipe to see"];
             // A photo kept with the example, 4:5 — from Unsplash, as the stories example's.
-            const PHOTO = "./media/sea.jpg";
+            // Its files: the browser takes the format it knows, at the width it needs.
+            const PHOTO = {
+                src: "./media/sea.jpg",
+                srcset: "./media/sea-360.jpg 360w, ./media/sea-540.jpg 540w, ./media/sea.jpg 720w",
+                sizes: "(min-width: 40rem) 29rem, 100vw",
+                sources: [
+                    {
+                        type: "image/avif",
+                        srcset: "./media/sea-360.avif 360w, ./media/sea-540.avif 540w, ./media/sea-720.avif 720w",
+                        sizes: "(min-width: 40rem) 29rem, 100vw",
+                    },
+                ],
+                width: 720,
+                height: 900,
+            };
             function showNotice(kind, extra = {}) {
                 const n = NOTICES[kind];
                 const [offer, title, text, action] = n[s.lang];

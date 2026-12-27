@@ -531,6 +531,19 @@ openPicks({
 - **The products are the site's** — the same ones its pages show, their
   prices as it writes them. Up to four in a row; in a sheet, a row to
   swipe; on a phone's whole page, two to a row.
+- **The products may come later.** Give a promise of them and the window
+  opens at once, the coupon in it, grey places where the products will be,
+  each the size of a real one. If they do not come, the coupon stays:
+
+  ```ts
+  openPicks({
+      title: "Before you go, take a look",
+      coupon: { code: "STAY10" },
+      products: fetch("/api/best-sellers").then((r) => r.json()),
+      placeholders: 4, // how many are expected
+  });
+  ```
+
 - **The coupon** is one code for everyone (`STAY10`), with Copy; a code
   for one visitor comes from the sign-up, the wheel or the scratch card.
 - **Ways out:** "Continue shopping" closes it; `leave` adds a second one
@@ -546,7 +559,8 @@ openPicks({
 | `title` | | — |
 | `text` | | none |
 | `coupon` | `{ code, text? }` | none |
-| `products` | `{ name, price, was?, image?, imageAlt?, href?, badge? }` | — |
+| `products` | `{ name, price, was?, image?, imageAlt?, href?, badge? }`, a list — or a promise of one | — |
+| `placeholders` | with a promise: how many grey places meanwhile | `4` |
 | `layout` | `"modal"`, `"sheet"`, `"page"` | `"modal"` |
 | `onAdd` | `(product, index)` — an "Add to cart" button on each; a promise keeps it busy | none |
 | `leave` | `{ label, onClick }` — a second way out | none |
@@ -629,7 +643,8 @@ openNotice({
 
 - **The fog** is the picture itself, blurred, with a haze and a few drops.
   Half wiped, it goes by itself. It only hides the picture: the words and
-  the code are there for everyone from the start, the keyboard too.
+  the code are there for everyone from the start, the keyboard too. It
+  comes with the picture, which is not seen before it.
 - **Under the words:** a `code` with Copy, an `action` (a link, or a
   click), or both; "Continue shopping" closes it. A link leaves the window
   open behind it.
@@ -654,6 +669,39 @@ openNotice({
 | `layout` | `"modal"` or `"sheet"` | `"modal"` |
 | `id` | its showings and closes kept under it (see how often) | none |
 | `labels`, `onClose` | | |
+
+## Pictures
+
+`image` — in the sign-up, the corner card, a product, the announcement — is
+an address, or a picture with its files: the browser takes the format it
+knows, at the width it needs.
+
+```ts
+openNotice({
+    title: "The summer collection is here",
+    imageRatio: "auto",
+    image: {
+        src: "/promo/summer.jpg",
+        srcset: "/promo/summer-360.jpg 360w, /promo/summer.jpg 720w",
+        sizes: "(min-width: 40rem) 29rem, 100vw",
+        sources: [
+            {
+                type: "image/avif",
+                srcset: "/promo/summer-360.avif 360w, /promo/summer-720.avif 720w",
+                sizes: "(min-width: 40rem) 29rem, 100vw",
+            },
+        ],
+        width: 720, // its shape, known before the file is here
+        height: 900,
+    },
+});
+```
+
+- **`sources`** are the `<source>`s of a `<picture>`: `srcset`, and `type`,
+  `sizes`, `media` where needed.
+- **A promise of a picture** works too: the window opens, the picture comes.
+- **Grey until loaded** with the [image](https://github.com/omisilli/image)
+  package on the site: the pictures are marked for it (`data-pg-image`).
 
 ## The top bar
 
@@ -910,7 +958,53 @@ bar carries `data-pg-promo-goal` (`inline`, `top`, `bottom`),
 wheel's logo, the sign-up's and the announcement's pictures, the
 products' pictures and the QR sit in a `pg-imageGroup` box. The top bar
 carries `data-pg-promo-bar` (`flow`, `sticky`, `fixed`); the app window
-`data-pg-promo-device` (`phone`, `computer`).
+`data-pg-promo-device` (`phone`, `computer`). A product not here yet is
+drawn with `data-pg-promo-grey`, marked `data-pg-skeleton` too: with the
+[skeleton](https://github.com/omisilli/skeleton) package on the site, its
+shimmer runs over it.
+
+## In practice, with our other packages
+
+The example page once more, the way we would build it on a site — start from
+this one: [`examples/in-practice/static`](examples/in-practice/static/index.html),
+[`examples/in-practice/react`](examples/in-practice/react/Example.tsx), and
+the look they share, [`example.css`](examples/in-practice/example.css).
+
+| Package | What it does there |
+| --- | --- |
+| `skeleton` | Grey before the data — the shop's products, the cart, the countdown, the scenarios, and the products in the coupon's window — each the size of the real one |
+| `loading-progress` | The line along the top, until nothing on the page is `aria-busy`; again for each prize, code and picture asked for |
+| `image` | The windows' pictures: grey until each is loaded |
+| `scrollbar`, Lenis | The page's scroll and its bar; both step aside while a window is open |
+
+- **Open first, fetch meanwhile.** A window that waits for its data feels
+  like a dead button. Give `products` and `image` as promises: the words and
+  the code are there at the press.
+- **The line above the window.** A modal `<dialog>` is on the browser's top
+  layer, over any `z-index` — the line would run under its backdrop. Make it
+  a popover and show it again as each wait starts:
+
+  ```html
+  <div class="line" popover="manual" data-pg-loading-progress></div>
+  ```
+
+  ```js
+  function ask(url) {
+      const done = startLoading();
+      queueMicrotask(() => {
+          line.hidePopover(); // to the top again, over the window just opened
+          line.showPopover();
+      });
+      return fetch(url).then((r) => r.json()).finally(done);
+  }
+  ```
+
+  `.line` in example.css takes the browser's popover look off.
+- **A picture's shape** — `imageRatio: "4 / 5"`, or its `width` and `height`
+  — keeps the window from growing as the picture comes.
+- **A button pressed before the campaigns are here** is not lost: it waits
+  for them, and its window opens then.
+- **Lenis:** `autoToggle: true` stops it while a window holds the page.
 
 ## Examples
 
@@ -925,6 +1019,9 @@ free to use under the Unsplash License.
 
 [`examples/react/Example.tsx`](examples/react/Example.tsx) — the same
 page in React.
+
+[`examples/in-practice`](examples/in-practice) — the same page with our
+other packages, static and React (see In practice).
 
 ## License
 

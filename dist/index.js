@@ -201,8 +201,59 @@ function svgEl(tag, attrs) {
 }
 let uid = 0;
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-const narrow = () => matchMedia("(max-width: 40rem)").matches;
+const narrow = () => !matchMedia("(min-width: 40rem)").matches;
 const mod = (n, m) => ((n % m) + m) % m;
+/**
+ * A picture in its box: the site's one file, or a <picture> with its sources.
+ * Marked for the image package — with it on the site, grey until loaded. `put`
+ * runs once the site has said which picture it is.
+ */
+function picture(className, image, alt = "", { lazy = false, put } = {}) {
+    const group = el("div", `pg-imageGroup ${className}`);
+    group.setAttribute("data-pg-image-frame", "");
+    const img = el("img");
+    img.alt = alt;
+    img.setAttribute("data-pg-image", "");
+    const show = (given) => {
+        const p = typeof given === "string" ? { src: given } : given;
+        if (lazy)
+            img.loading = "lazy";
+        if (p.width)
+            img.width = p.width;
+        if (p.height)
+            img.height = p.height;
+        if (p.sizes)
+            img.sizes = p.sizes;
+        // In its <picture> before it has a file: only the one chosen is fetched.
+        if (p.sources?.length) {
+            const box = el("picture");
+            for (const { srcset, type, sizes, media } of p.sources) {
+                const source = el("source");
+                if (type)
+                    source.type = type;
+                if (media)
+                    source.media = media;
+                if (sizes)
+                    source.sizes = sizes;
+                source.srcset = srcset;
+                box.append(source);
+            }
+            box.append(img);
+            group.prepend(box);
+        }
+        else
+            group.prepend(img);
+        if (p.srcset)
+            img.srcset = p.srcset;
+        img.src = p.src;
+        put?.(p.width, p.height);
+    };
+    if (image instanceof Promise)
+        image.then(show).catch((err) => console.error(err));
+    else
+        show(image);
+    return { group, img };
+}
 function field(f, id) {
     const input = el("input", "pg-promo-input");
     input.id = id;
@@ -537,12 +588,7 @@ export function openSignup(options) {
     const fields = options.fields ?? [{ name: "email", label: L.email, type: "email" }];
     const w = promoWindow("signup", layout, { ...options, fields }, L, L.claim, L.claiming);
     if (options.image) {
-        const group = el("div", "pg-imageGroup pg-promo-signup-image");
-        const img = el("img");
-        img.src = options.image;
-        img.alt = options.imageAlt ?? "";
-        group.append(img);
-        w.panel.append(group);
+        w.panel.append(picture("pg-promo-signup-image", options.image, options.imageAlt).group);
         w.dialog.setAttribute("data-pg-promo-image", "");
     }
     if (options.offer)
@@ -718,9 +764,6 @@ function fog(group, img, hint, done) {
         ctx.fillStyle = css.getPropertyValue("--pg-promo-fog-ink").trim() || "#3f3f46";
         hintText(ctx, hint, w, h, css.fontFamily || "sans-serif");
     }, 0.55, done);
-    // The picture may come after the fog: paint it again once it is here.
-    if (!img.complete)
-        img.addEventListener("load", () => layer.repaint(), { once: true });
     return layer;
 }
 // The card: its tiles empty until the site says what is under the foil.
@@ -1109,11 +1152,20 @@ export function openNotice(options) {
     const L = { ...LABELS, ...options.labels };
     const w = promoWindow("notice", options.layout ?? "modal", { id: options.id, title: options.title, text: options.text, onClose: options.onClose }, L, L.continue, L.continue);
     if (options.image) {
-        const group = el("div", "pg-imageGroup pg-promo-notice-image");
-        const img = el("img");
-        img.src = options.image;
-        img.alt = options.imageAlt ?? "";
-        group.append(img);
+        const { image, imageRatio: ratio } = options;
+        const { group, img } = picture("pg-promo-notice-image", image, options.imageAlt, {
+            // Its own shape: from the size given, or once the file is here.
+            put: (width, height) => {
+                if (ratio === "auto" && width && height)
+                    queueMicrotask(() => shape(width, height));
+            },
+        });
+        const own = () => {
+            // A size given is exact; the file's may be rounded, chosen for the screen.
+            const given = img.hasAttribute("width") && img.hasAttribute("height");
+            if (!given)
+                shape(img.naturalWidth, img.naturalHeight);
+        };
         w.panel.append(group);
         w.dialog.setAttribute("data-pg-promo-image", "");
         // Its box takes the shape; the picture fills it.
@@ -1124,10 +1176,8 @@ export function openNotice(options) {
             group.style.setProperty("--pg-promo-notice-ratio", `${w0} / ${h0}`);
             w.dialog.toggleAttribute("data-pg-promo-tall", w0 <= h0);
         };
-        const ratio = options.imageRatio;
-        const own = () => shape(img.naturalWidth, img.naturalHeight);
         if (ratio === "auto") {
-            if (img.complete)
+            if (img.naturalWidth)
                 own();
             else
                 img.addEventListener("load", own, { once: true });
@@ -1137,9 +1187,20 @@ export function openNotice(options) {
             shape(a, b);
         }
         if (options.wipe) {
-            // Once the window is open and the picture has its size.
+            // Once the picture is here — not seen before its fog.
             const hint = options.wipe;
-            requestAnimationFrame(() => fog(group, img, hint, () => group.setAttribute("data-pg-promo-wiped", "")));
+            const start = () => requestAnimationFrame(() => {
+                if (img.naturalWidth)
+                    fog(group, img, hint, () => group.setAttribute("data-pg-promo-wiped", ""));
+                group.removeAttribute("data-pg-promo-waiting");
+            });
+            if (img.naturalWidth)
+                start();
+            else {
+                group.setAttribute("data-pg-promo-waiting", "");
+                img.addEventListener("load", start, { once: true });
+                img.addEventListener("error", start, { once: true });
+            }
         }
     }
     w.panel.append(w.body);
@@ -1178,6 +1239,26 @@ export function openNotice(options) {
 }
 // --- The coupon with products: a code for everyone and a few products to
 // come back for — the cart left, the back button from an ad. ---
+// A product not here yet: its picture, name, price and button in grey, each
+// the size of the real one. Marked for the skeleton package too: its shimmer.
+function greyPick(adds) {
+    const item = el("li", "pg-promo-pick");
+    item.setAttribute("aria-hidden", "true");
+    const grey = (className = "", kind = "") => {
+        const node = el("span", className);
+        node.setAttribute("data-pg-promo-grey", "");
+        node.setAttribute("data-pg-skeleton", kind);
+        return node;
+    };
+    const card = el("div", "pg-promo-pick-card");
+    const group = el("div", "pg-imageGroup pg-promo-pick-image");
+    group.append(grey());
+    card.append(group, grey("pg-promo-pick-name", "text"), grey("pg-promo-pick-price", "text"));
+    item.append(card);
+    if (adds)
+        item.append(grey("pg-promo-pick-wait"));
+    return item;
+}
 /** Opens a coupon with products; a window already open closes first. */
 export function openPicks(options) {
     const L = { ...LABELS, ...options.labels };
@@ -1201,19 +1282,14 @@ export function openPicks(options) {
         parts.push(coupon);
     }
     const list = el("ul", "pg-promo-picks-list");
-    list.style.setProperty("--pg-promo-picks-columns", String(Math.min(4, Math.max(1, options.products.length))));
-    options.products.forEach((product, i) => {
+    const columns = (n) => list.style.setProperty("--pg-promo-picks-columns", String(Math.min(4, Math.max(1, n))));
+    const place = (product, i) => {
         const item = el("li", "pg-promo-pick");
         const card = el(product.href ? "a" : "div", "pg-promo-pick-card");
         if (product.href)
             card.href = product.href;
         if (product.image) {
-            const group = el("div", "pg-imageGroup pg-promo-pick-image");
-            const img = el("img");
-            img.src = product.image;
-            img.alt = product.imageAlt ?? "";
-            img.loading = "lazy";
-            group.append(img);
+            const { group } = picture("pg-promo-pick-image", product.image, product.imageAlt, { lazy: true });
             if (product.badge)
                 group.append(el("span", "pg-promo-pick-badge", product.badge));
             card.append(group);
@@ -1242,8 +1318,26 @@ export function openPicks(options) {
             });
             item.append(add);
         }
-        list.append(item);
-    });
+        return item;
+    };
+    const fill = (products) => {
+        columns(products.length);
+        list.replaceChildren(...products.map(place));
+    };
+    if (options.products instanceof Promise) {
+        const n = options.placeholders ?? 4;
+        columns(n);
+        list.append(...Array.from({ length: n }, () => greyPick(!!options.onAdd)));
+        list.setAttribute("aria-busy", "true");
+        options.products.then(fill).then(() => list.removeAttribute("aria-busy"), 
+        // They did not come: the code is still worth having.
+        (err) => {
+            console.error(err);
+            list.remove();
+        });
+    }
+    else
+        fill(options.products);
     parts.push(list);
     const actions = el("div", "pg-promo-picks-actions");
     const stay = el("button", "pg-promo-button", options.button ?? L.continue);
@@ -1453,12 +1547,7 @@ export function showCorner(options) {
     close.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
     card.append(close);
     if (options.image) {
-        const group = el("div", "pg-imageGroup pg-promo-corner-image");
-        const img = el("img");
-        img.src = options.image;
-        img.alt = options.imageAlt ?? "";
-        group.append(img);
-        card.append(group);
+        card.append(picture("pg-promo-corner-image", options.image, options.imageAlt).group);
         card.setAttribute("data-pg-promo-image", "");
     }
     const body = el("div", "pg-promo-corner-body");

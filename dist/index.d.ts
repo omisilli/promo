@@ -122,7 +122,7 @@ export type SignupOptions = PromoOptions & {
     /** Large, above the title: "10% off". */
     offer?: string;
     /** A picture: beside the form, or above it in a sheet. */
-    image?: string;
+    image?: PromoImage | Promise<PromoImage>;
     imageAlt?: string;
     /** A link under the button that closes it: "No thanks, I'll pay full price". */
     decline?: string;
@@ -174,7 +174,7 @@ export type CornerOptions = {
     /** Small, above the title: "Flash sale". */
     badge?: string;
     /** A picture beside the words — a product, mostly. */
-    image?: string;
+    image?: PromoImage | Promise<PromoImage>;
     imageAlt?: string;
     /** A code to copy — one the site gives everyone, as "WELCOME10". */
     code?: string;
@@ -265,7 +265,7 @@ export type NoticeOptions = {
     /** Large, above the title: "Free shipping". */
     offer?: string;
     /** A picture across the top. */
-    image?: string;
+    image?: PromoImage | Promise<PromoImage>;
     imageAlt?: string;
     /**
      * The picture's shape: a ratio such as "4 / 5", or "auto" for the
@@ -358,13 +358,29 @@ export type LimitRules = {
     /** Shows when the visitor already has its code. Default false. */
     afterResult?: boolean;
 };
+/** A picture: its address, or its files for the browser to choose from. */
+export type PromoImage = string | {
+    src: string;
+    srcset?: string;
+    sizes?: string;
+    /** Other formats or crops, the first that fits: `<source>`s of a `<picture>`. */
+    sources?: {
+        srcset: string;
+        type?: string;
+        sizes?: string;
+        media?: string;
+    }[];
+    /** Its own size, in pixels: its shape, known before the file is here. */
+    width?: number;
+    height?: number;
+};
 export type PickProduct = {
     name: string;
     /** As the store shows it: "₺1,250". */
     price: string;
     /** The price before, struck through. */
     was?: string;
-    image?: string;
+    image?: PromoImage | Promise<PromoImage>;
     imageAlt?: string;
     href?: string;
     /** A word on the picture: "-20%", "Best seller". */
@@ -378,7 +394,10 @@ export type PicksOptions = {
         code: string;
         text?: string;
     };
-    products: PickProduct[];
+    /** The products — or a promise of them: the window opens at once, grey where they come. */
+    products: PickProduct[] | Promise<PickProduct[]>;
+    /** With a promise: how many grey places meanwhile. Default 4. */
+    placeholders?: number;
     /**
      * "modal": in the middle · "sheet": from the bottom · "page": the whole
      * screen. On a narrow screen a modal is a sheet; a page stays a page.

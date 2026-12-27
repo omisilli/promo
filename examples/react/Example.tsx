@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
     forgetPromo,
     getPromoSeen,
@@ -451,7 +451,29 @@ const NOTICES: Record<Notice, { code?: string; tr: (string | null)[]; en: (strin
 };
 const WIPE = ["Görmek için sil", "Wipe to see"];
 // A photo kept with the static example, 4:5 — from Unsplash, as the stories example's.
-const PHOTO = new URL("../static/media/sea.jpg", import.meta.url).href;
+const file = (url: URL, width: number) => `${url.href} ${width}w`;
+const PHOTO = {
+    src: new URL("../static/media/sea.jpg", import.meta.url).href,
+    srcset: [
+        file(new URL("../static/media/sea-360.jpg", import.meta.url), 360),
+        file(new URL("../static/media/sea-540.jpg", import.meta.url), 540),
+        file(new URL("../static/media/sea.jpg", import.meta.url), 720),
+    ].join(", "),
+    sizes: "(min-width: 40rem) 29rem, 100vw",
+    sources: [
+        {
+            type: "image/avif",
+            srcset: [
+                file(new URL("../static/media/sea-360.avif", import.meta.url), 360),
+                file(new URL("../static/media/sea-540.avif", import.meta.url), 540),
+                file(new URL("../static/media/sea-720.avif", import.meta.url), 720),
+            ].join(", "),
+            sizes: "(min-width: 40rem) 29rem, 100vw",
+        },
+    ],
+    width: 720,
+    height: 900,
+};
 
 // The top bar: free shipping, a code, easy returns — a clock to tonight.
 const BAR = {
@@ -1062,6 +1084,8 @@ export default function PromoExample() {
 
     return (
         <main className="page">
+            <SchemeSwitch />
+
             <header>
                 <h1>promo</h1>
                 <p>Campaign formats for a store, and a table of when to show each. Pick a scenario, press a format, and it opens on this page — the way a visitor would see it.</p>
@@ -1547,4 +1571,51 @@ export default function PromoExample() {
             </div>
         </main>
     );
+}
+
+/* ---------- The example's own: the colour scheme, one for every example ---- */
+
+function SchemeSwitch() {
+    const [choice, setChoice] = useScheme();
+    // Before the paint, not after it: no flash of the other one.
+    useLayoutEffect(() => {
+        const system = matchMedia("(prefers-color-scheme: dark)");
+        const apply = () => {
+            const dark = choice === "dark" || (choice === "system" && system.matches);
+            document.documentElement.dataset.scheme = dark ? "dark" : "light";
+        };
+        apply();
+        system.addEventListener("change", apply);
+        return () => system.removeEventListener("change", apply);
+    }, [choice]);
+    return (
+        <div className="scheme" role="group" aria-label="Colour scheme">
+            {["system", "light", "dark"].map((c) => (
+                <button key={c} type="button" aria-pressed={c === choice} onClick={() => setChoice(c)}>
+                    {c[0].toUpperCase() + c.slice(1)}
+                </button>
+            ))}
+        </div>
+    );
+}
+
+function useScheme() {
+    const value = useSyncExternalStore(
+        listen,
+        () => localStorage.getItem("pg-example-scheme") || "system",
+        () => "system",
+    );
+    const set = (next: string) => {
+        localStorage.setItem("pg-example-scheme", next);
+        dispatchEvent(new Event("pg-example:kept"));
+    };
+    return [value, set] as const;
+}
+function listen(changed: () => void) {
+    addEventListener("storage", changed);
+    addEventListener("pg-example:kept", changed);
+    return () => {
+        removeEventListener("storage", changed);
+        removeEventListener("pg-example:kept", changed);
+    };
 }

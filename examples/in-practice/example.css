@@ -1,0 +1,466 @@
+/*
+ * The page's look, the same in the static and the React example: that of
+ * examples/static, with skeleton's grey in what the server sends.
+ *
+ * No data-pg-scrollbar-gutter: the column keeps 1.25rem to the screen's edge,
+ * wider than our bar's strip.
+ */
+
+:root {
+    --bg: #f6f6f4;
+    --surface: #ffffff;
+    --fg: #18181b;
+    --muted: #6b6b72;
+    --line: #e4e4e0;
+    --accent: #f39c1f;
+    color-scheme: light;
+}
+/* The browser's own bar (?bar=0): its room is kept while a window is open. */
+:root:not(:has([data-pg-scrollbar=""])) {
+    scrollbar-gutter: stable;
+}
+:root[data-scheme="dark"] {
+    --bg: #111113;
+    --surface: #1b1b1f;
+    --fg: #ededef;
+    --muted: #9a9aa3;
+    --line: #2c2c31;
+    color-scheme: dark;
+}
+* {
+    box-sizing: border-box;
+    margin: 0;
+}
+body {
+    font:
+        16px/1.6 system-ui,
+        -apple-system,
+        "Segoe UI",
+        Roboto,
+        sans-serif;
+    color: var(--fg);
+    background: var(--bg);
+}
+/* The skeleton every site of ours stands on: the page above, the footer
+   below, at the screen's bottom however short the page is. */
+.pg-body {
+    width: 100%;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+}
+.pg-bodyUp {
+    width: 100%;
+    flex: 1;
+    position: relative;
+}
+.pg-bodyDown {
+    width: 100%;
+    overflow: hidden;
+}
+.foot {
+    padding: 2rem 1.25rem;
+    color: var(--muted);
+    font-size: 0.85rem;
+    text-align: center;
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+}
+code {
+    font:
+        0.875em/1.5 ui-monospace,
+        SFMono-Regular,
+        Menlo,
+        monospace;
+}
+button {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+}
+.page {
+    max-width: 72rem;
+    margin: 0 auto;
+    padding: 4rem 1.25rem 8rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 3.5rem;
+}
+h1 {
+    font-size: clamp(2rem, 5vw, 3rem);
+    line-height: 1.1;
+}
+h2 {
+    font-size: 1.375rem;
+    margin-bottom: 0.5rem;
+}
+h3 {
+    font-size: 1.125rem;
+}
+.card h3 + p {
+    margin-top: 0.5rem;
+}
+header p {
+    margin-top: 0.75rem;
+}
+main p {
+    max-width: 46rem;
+    color: var(--muted);
+}
+.scheme,
+.choice {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+}
+.scheme {
+    justify-self: start;
+}
+.scheme button,
+.choice button {
+    padding: 0.3rem 0.9rem;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    font-size: 0.875rem;
+}
+.scheme button[aria-pressed="true"],
+.choice button[aria-pressed="true"] {
+    color: var(--bg);
+    background: var(--fg);
+}
+/* The switches: with Lenis and our own bar, and without. */
+.switches {
+    display: grid;
+    gap: 0.6rem;
+    font-size: 0.875rem;
+}
+.switches > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+}
+.switches span {
+    width: 100%;
+    color: var(--muted);
+}
+@media (min-width: 40rem) {
+    .switches span {
+        width: 8rem;
+    }
+}
+.switches a {
+    color: inherit;
+    padding: 0.3rem 0.7rem;
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+    text-decoration: none;
+    background: var(--surface);
+}
+.switches a[aria-current="true"] {
+    color: var(--bg);
+    background: var(--fg);
+    border-color: var(--fg);
+}
+
+.card {
+    display: grid;
+    gap: 1.25rem;
+    padding: 1.75rem;
+    border: 1px solid var(--line);
+    border-radius: 1.25rem;
+    background: var(--surface);
+}
+.settings {
+    display: grid;
+    gap: 1rem;
+}
+.setting {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+}
+.setting > span {
+    min-width: 8rem;
+    color: var(--muted);
+    font-size: 0.875rem;
+}
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+.button {
+    padding: 0.7rem 1.4rem;
+    border: 1px solid var(--fg);
+    border-radius: 999px;
+    color: var(--bg);
+    background: var(--fg);
+    font-weight: 600;
+}
+.button.secondary {
+    color: var(--fg);
+    background: none;
+    border-color: var(--line);
+}
+.note {
+    font-size: 0.875rem;
+}
+/* The scenarios. */
+.table {
+    container-type: inline-size;
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 1.25rem;
+    background: var(--surface);
+}
+/* The columns' widths are the table's own, not its words': the same in grey. */
+table {
+    width: 100%;
+    table-layout: fixed;
+    min-width: 52rem;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+}
+th,
+td {
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+}
+tr:last-child td {
+    border-bottom: 0;
+}
+th:last-child {
+    width: 40%;
+}
+th {
+    color: var(--muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+td strong {
+    display: block;
+    margin-bottom: 0.25rem;
+}
+td span {
+    color: var(--muted);
+}
+.formats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+.formats button,
+.formats .soon {
+    padding: 0.3rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: none;
+    font-size: 0.8125rem;
+    white-space: nowrap;
+}
+.formats button {
+    color: #18181b;
+    background: var(--accent);
+    border-color: var(--accent);
+    font-weight: 600;
+}
+.formats .soon {
+    color: var(--muted);
+}
+@media (hover: hover) {
+    .button:hover {
+        opacity: 0.85;
+    }
+    .button.secondary:hover,
+    .scheme button:hover,
+    .choice button:not([aria-pressed="true"]):hover {
+        background: var(--line);
+    }
+    .formats button:hover {
+        filter: brightness(1.08);
+    }
+}
+/* The cart: products to add, the cart with its goal bar. */
+.shop {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    gap: 1rem;
+}
+.products {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0;
+    list-style: none;
+}
+.products li,
+.cart {
+    border: 1px solid var(--line);
+    border-radius: 0.875rem;
+}
+.products li {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.6rem 0.6rem 0.6rem 1rem;
+}
+.products li span:first-child {
+    flex: 1;
+}
+.products li span:nth-child(2) {
+    color: var(--muted);
+    font-size: 0.875rem;
+}
+.products .button {
+    padding: 0.35rem 0.9rem;
+    font-size: 0.875rem;
+}
+.cart {
+    display: grid;
+    align-content: start;
+    gap: 0.875rem;
+    padding: 1rem;
+}
+.cart-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+}
+.cart-head span {
+    color: var(--muted);
+}
+.cart .button {
+    justify-self: start;
+    padding: 0.45rem 1rem;
+    font-size: 0.875rem;
+}
+/* The wheel's own colours: the package's, here as an example. */
+:root {
+    --pg-promo-bg: linear-gradient(90deg, #ececec, #f7f7f7);
+}
+/* On a dark page, a light tab and a light top bar. */
+:root[data-scheme="dark"] {
+    --pg-promo-tab-bg: #ededef;
+    --pg-promo-tab-ink: #18181b;
+    --pg-promo-bar-bg: #ededef;
+    --pg-promo-bar-ink: #18181b;
+}
+
+/* The line at the top, above an open window too: a popover, put on the top
+   layer as each wait starts (see ask). The browser's popover look taken off. */
+.line {
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    color: inherit;
+    bottom: auto;
+    overflow: hidden;
+}
+
+/* On their way: each as long and as tall as what comes. The boxes are the
+   package's own — the same classes, so the same size. */
+.products [data-pg-skeleton="text"],
+.cart-head [data-pg-skeleton="text"],
+.pg-promo-countdown [data-pg-skeleton="text"],
+.pg-promo-goal [data-pg-skeleton="text"],
+td [data-pg-skeleton="text"] {
+    --pg-skeleton-last: 100%;
+}
+.products li > [data-pg-skeleton]:first-child {
+    max-width: 8rem;
+    margin-right: auto;
+}
+.products li > [data-pg-skeleton]:nth-child(2) {
+    width: 2.875rem;
+}
+.products li > [data-pg-skeleton]:last-child {
+    width: 3.625rem;
+    height: 2.25rem;
+    border-radius: 999px;
+}
+.cart-head [data-pg-skeleton] {
+    width: 2.0625rem;
+}
+[data-cart-goal] {
+    container-type: inline-size;
+}
+[data-cart-goal] [data-pg-skeleton] {
+    --pg-skeleton-lines: 2;
+    --pg-skeleton-last: 45%;
+}
+@container (min-width: 17.5rem) {
+    [data-cart-goal] [data-pg-skeleton] {
+        --pg-skeleton-lines: 1;
+        --pg-skeleton-last: 80%;
+    }
+}
+[data-cart-goal] [hidden],
+[data-countdown-spot] [hidden] {
+    display: none;
+}
+.pg-promo-countdown-words[aria-hidden] {
+    width: 12.75rem;
+}
+.pg-promo-countdown-clock > [data-pg-skeleton] {
+    width: 2.8125rem;
+    height: 3.0625rem;
+}
+@media (min-width: 40rem) {
+    .pg-promo-countdown-clock > [data-pg-skeleton] {
+        width: 3.25rem;
+        height: 3.375rem;
+    }
+}
+.pg-promo-countdown-after > [data-pg-skeleton="code"] {
+    width: 10.8125rem;
+    height: 2.625rem;
+}
+.pg-promo-countdown-after > [data-pg-skeleton="action"] {
+    width: 6.625rem;
+    height: 2.375rem;
+    border-radius: 999px;
+}
+/* The table: so many lines on a narrow table, so many on a wide one. */
+td strong[data-pg-skeleton] {
+    width: 45%;
+}
+td span[data-pg-skeleton] {
+    --pg-skeleton-lines: var(--lines);
+    --pg-skeleton-last: 60%;
+}
+@container (min-width: 64rem) {
+    td span[data-pg-skeleton] {
+        --pg-skeleton-lines: var(--wide, var(--lines));
+    }
+}
+.formats [data-pg-skeleton] {
+    height: calc(1.9rem + 2px);
+    border-radius: 999px;
+}
+
+/* Demo only (demo.css): the box at the top left stands above the column, or,
+   where there is room, beside it: the column moves over. */
+@media (min-width: 48rem) {
+    main::before {
+        margin-block: -2.5rem -3rem;
+    }
+}
+@media (min-width: 80rem) {
+    main.page {
+        margin-left: max(17rem, (100% - 72rem) / 2);
+    }
+}

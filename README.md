@@ -48,9 +48,9 @@ openWheel({
 ### Without a build step
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/promo@0.10.0/index.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@plusguard/promo@0.11.0/index.css" />
 <script type="module">
-    import { openWheel, openSignup, openScratch, openPicks, showTab, showCorner, showCartGoal, showCountdown } from "https://cdn.jsdelivr.net/npm/@plusguard/promo@0.10.0/dist/index.js";
+    import { openWheel, openSignup, openScratch, openPicks, showTab, showCorner, showCartGoal, showCountdown } from "https://cdn.jsdelivr.net/npm/@plusguard/promo@0.11.0/dist/index.js";
     openWheel({ /* … */ });
 </script>
 ```

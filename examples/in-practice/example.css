@@ -451,16 +451,3 @@ td span[data-pg-skeleton] {
     height: calc(1.9rem + 2px);
     border-radius: 999px;
 }
-
-/* Demo only (demo.css): the box at the top left stands above the column, or,
-   where there is room, beside it: the column moves over. */
-@media (min-width: 48rem) {
-    main::before {
-        margin-block: -2.5rem -3rem;
-    }
-}
-@media (min-width: 80rem) {
-    main.page {
-        margin-left: max(17rem, (100% - 72rem) / 2);
-    }
-}
